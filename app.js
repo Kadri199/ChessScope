@@ -104,7 +104,7 @@ function ensureEngine(){
     if(activeReview && !activeReview.cancelled){
      const raw=Number(score[2]), turn=fenAt(activeReview.index).split(" ")[1];
      const cp=(score[1]==="mate"?(raw>0?10000:-10000):raw)*(turn==="w"?1:-1);
-     const pvIndex=Number(line.match(/\\bmultipv (\\d+)/)?.[1]||1),depth=Number(d?.[1]||0);
+     const pvIndex=Number(line.match(/\bmultipv (\d+)/)?.[1]||1),depth=Number(d?.[1]||0);
      const previous=activeReview.pvScores[pvIndex];
      if(!previous||depth>=previous.depth)activeReview.pvScores[pvIndex]={depth,score:cp};
      if(pvIndex===1)activeReview.latest=cp;
