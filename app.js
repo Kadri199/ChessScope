@@ -54,14 +54,37 @@ $("file-drop").addEventListener("drop",async e=>{e.preventDefault();const f=e.da
 $("first-move").addEventListener("click",()=>goTo(0));$("prev-move").addEventListener("click",()=>goTo(cursor-1));$("next-move").addEventListener("click",()=>goTo(cursor+1));$("last-move").addEventListener("click",()=>goTo(history.length));
 $("flip-board").addEventListener("click",()=>{flipped=!flipped;renderBoard()});
 
+function engineFailure(message){
+ $("engine-status").textContent="Engine unavailable";
+ $("engine-live").textContent="OFFLINE";
+ if(activeReview){
+  activeReview.cancelled=true;
+  activeReview=null;
+  searching=false;
+  $("review-btn").disabled=false;
+  $("review-btn").textContent="Try review again";
+  $("review-status").textContent=message;
+ }
+ $("analyse-btn").disabled=false;
+ $("analyse-btn").textContent="Analyse position";
+ setMessage(message,true);
+}
 function ensureEngine(){
  if(worker)return;
  $("engine-status").textContent="Loading Stockfish 19…";
- worker=new Worker("./engine-worker.js");
+ try{
+  worker=new Worker("./engine-worker.js");
+ }catch(err){
+  engineFailure("Could not create the Stockfish worker: "+err.message);
+  return;
+ }
+ const startupTimeout=window.setTimeout(()=>{
+  if(!engineReady)engineFailure("Stockfish did not become ready. Check your connection, then refresh the page and try again.");
+ },30000);
  worker.onmessage=e=>{
   const line=typeof e.data==="string"?e.data:"";
   if(line==="uciok"){worker.postMessage("isready");return}
-  if(line==="readyok"){engineReady=true;$("engine-status").textContent="Stockfish 19 ready";$("engine-live").textContent="ONLINE";return}
+  if(line==="readyok"){engineReady=true;window.clearTimeout(startupTimeout);$("engine-status").textContent="Stockfish 19 ready";$("engine-live").textContent="ONLINE";return}
   if(line.startsWith("info ")){
    const d=line.match(/\bdepth (\d+)/),score=line.match(/score (cp|mate) (-?\d+)/),pv=line.match(/\bpv (.+)$/),nodes=line.match(/\bnodes (\d+)/);
    if(d){$("depth-label").textContent="Depth "+d[1];$("engine-progress-bar").style.width=Math.min(100,Number(d[1])/30*100)+"%"}
@@ -80,7 +103,7 @@ function ensureEngine(){
    $("analyse-btn").disabled=false;$("analyse-btn").innerHTML="<span>✦</span> Analyse again";$("engine-live").textContent="COMPLETE";
   }
  };
- worker.onerror=()=>{$("engine-status").textContent="Engine failed to load";setMessage("Stockfish could not start. Refresh and try again.",true);searching=false;$("analyse-btn").disabled=false};
+ worker.onerror=e=>{window.clearTimeout(startupTimeout);engineFailure("Stockfish failed to load. Check your internet connection and refresh the page. "+(e.message||""))};
  worker.postMessage("uci");
 }
 function stopSearch(){
@@ -105,7 +128,12 @@ function formatPv(moves){
 
 function startGameReview(){
  if(!history.length){$("review-status").textContent="Import a game with moves first.";return}
- ensureEngine();stopSearch();
+ $("review-status").textContent="Starting Stockfish…";
+ $("review-btn").disabled=true;
+ $("review-btn").textContent="Starting review…";
+ ensureEngine();
+ if(!worker){$("review-btn").disabled=false;$("review-btn").textContent="Try review again";return}
+ stopSearch();
  const review={positions:[],index:0,latest:null,cancelled:false};
  activeReview=review;searching=true;
  $("review-btn").disabled=true;$("review-btn").textContent="Reviewing game…";
@@ -113,7 +141,8 @@ function startGameReview(){
  $("white-accuracy").textContent="—";$("black-accuracy").textContent="—";
  $("white-move-quality").textContent="Waiting for analysis";$("black-move-quality").textContent="Waiting for analysis";
  $("game-chart").innerHTML='<div class="chart-placeholder">Stockfish is analysing each position…</div>';
- const begin=()=>{if(activeReview!==review||review.cancelled)return;if(!engineReady){window.setTimeout(begin,120);return}worker.postMessage("ucinewgame");runReviewPosition(review)};
+ const waitStarted=Date.now();
+ const begin=()=>{if(activeReview!==review||review.cancelled)return;if(!engineReady){if(Date.now()-waitStarted>30000){engineFailure("Stockfish is taking too long to start. Check your connection and refresh the page.");return}window.setTimeout(begin,120);return}worker.postMessage("ucinewgame");runReviewPosition(review)};
  begin();
 }
 function runReviewPosition(review){
