@@ -39,22 +39,25 @@ function resetEnginePanel(){
  $("pv-line").textContent="Start an analysis to see the engine's best line.";$("depth-label").textContent="Depth —";$("nodes-label").textContent="Waiting";$("engine-progress-bar").style.width="0";$("engine-live").textContent="READY";
 }
 function goTo(n){cursor=Math.max(0,Math.min(history.length,n));renderBoard();stopSearch();resetEnginePanel()}
-function loadPgn(pgn){
+function loadPgn(pgn, autoAnalyse=false){
  try{
   const next=new Chess();next.loadPgn(pgn,{strict:false});history=next.history({verbose:true});gameHeaders=next.getHeaders();cursor=history.length;
   $("white-name").textContent=gameHeaders.White||"White";$("black-name").textContent=gameHeaders.Black||"Black";$("game-title").textContent=gameHeaders.Event||"Imported game";
   $("game-event").textContent=[gameHeaders.Site,gameHeaders.Date].filter(Boolean).join(" · ")||"PGN game";$("game-result").textContent=gameHeaders.Result||"*";
   $("pgn-input").value=pgn;setMessage("Loaded successfully · "+history.length+" half-moves.");renderBoard();stopSearch();resetEnginePanel();$("review-status").textContent="Game loaded. Run a full-game review to calculate accuracy and the domination graph.";$("review-progress").style.width="0%";$("review-btn").textContent="✦ Review full game";$("white-accuracy").textContent="—";$("black-accuracy").textContent="—";$("white-move-quality").textContent="Not analysed yet";$("black-move-quality").textContent="Not analysed yet";$("game-chart").innerHTML='<div class="chart-placeholder">Your game graph will appear here after review.</div>';
+  if(autoAnalyse && history.length) startGameReview();
  }catch(err){setMessage("Could not read this PGN: "+err.message,true)}
 }
-$("load-pgn").addEventListener("click",()=>loadPgn($("pgn-input").value.trim()));
-$("pgn-file").addEventListener("change",async e=>{const f=e.target.files?.[0];if(f)loadPgn(await f.text())});
+$("load-pgn").addEventListener("click",()=>loadPgn($("pgn-input").value.trim(),true));
+$("pgn-file").addEventListener("change",async e=>{const f=e.target.files?.[0];if(f)loadPgn(await f.text(),true)});
 $("file-drop").addEventListener("dragover",e=>{e.preventDefault();$("file-drop").style.borderColor="#26c6b8"});
 $("file-drop").addEventListener("drop",async e=>{e.preventDefault();const f=e.dataTransfer.files?.[0];if(f)loadPgn(await f.text())});
 $("first-move").addEventListener("click",()=>goTo(0));$("prev-move").addEventListener("click",()=>goTo(cursor-1));$("next-move").addEventListener("click",()=>goTo(cursor+1));$("last-move").addEventListener("click",()=>goTo(history.length));
 $("flip-board").addEventListener("click",()=>{flipped=!flipped;renderBoard()});
 
 function engineFailure(message){
+ if(worker){try{worker.terminate()}catch(err){} worker=null}
+ engineReady=false;searching=false;
  $("engine-status").textContent="Engine unavailable";
  $("engine-live").textContent="OFFLINE";
  if(activeReview){
@@ -100,6 +103,7 @@ function ensureEngine(){
    if(nodes)$("nodes-label").textContent=Number(nodes[1]).toLocaleString()+" nodes";
   }
   if(line.startsWith("bestmove")){
+   if(ignoreNextBestMove){ignoreNextBestMove=false;return}
    searching=false;
    if(activeReview && !activeReview.cancelled){completeReviewPosition(activeReview);return}
    $("analyse-btn").disabled=false;$("analyse-btn").innerHTML="<span>✦</span> Analyse again";$("engine-live").textContent="COMPLETE";
