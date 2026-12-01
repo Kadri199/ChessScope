@@ -158,10 +158,12 @@ function drawDominationChart(evals){
  const ba="M "+left+","+mid+" L "+black.join(" L ")+" L "+lastX+","+mid+" Z";
  host.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="White and Black evaluation advantage across the game"><rect x="'+left+'" y="'+top+'" width="'+pw+'" height="'+ph+'" rx="7" class="chart-bg"/>'+grid+'<path d="'+wa+'" class="white-area"/><path d="'+ba+'" class="black-area"/><polyline points="'+wp+'" class="white-line-outline"/><polyline points="'+wp+'" class="white-line"/><polyline points="'+bp+'" class="black-line"/>'+xticks+'</svg>';
 }
-\nfunction analyse(){
+
+function analyse(){
  ensureEngine();if(!worker)return;stopSearch();searching=true;
  $("analyse-btn").disabled=true;$("analyse-btn").textContent="Analysing…";$("engine-live").textContent="ANALYSING";$("pv-line").textContent="Searching for the strongest continuation…";$("depth-label").textContent="Depth 0";$("nodes-label").textContent="Starting";
  const begin=()=>{if(!engineReady){window.setTimeout(begin,100);return}worker.postMessage("ucinewgame");worker.postMessage("position fen "+fenAt(cursor));worker.postMessage("go depth 22")};begin();
 }
-$("analyse-btn").addEventListener("click",analyse);\n$("review-btn").addEventListener("click",startGameReview);
+$("analyse-btn").addEventListener("click",analyse);
+$("review-btn").addEventListener("click",startGameReview);
 $("pgn-input").value=samplePGN;loadPgn(samplePGN);
