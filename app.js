@@ -76,7 +76,7 @@ function ensureEngine(){
  if(worker)return;
  $("engine-status").textContent="Loading Stockfish 19…";
  try{
-  worker=new Worker("./engine-worker.js?build=10#"+encodeURIComponent("https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/stockfish-19-lite-single.wasm"));
+  worker=new Worker("./engine-worker.js?build=11");
  }catch(err){
   engineFailure("Could not create the Stockfish worker: "+err.message);
   return;
