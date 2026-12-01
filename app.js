@@ -3,7 +3,7 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
 const $ = (id) => document.getElementById(id);
 const glyph = {wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"};
 const samplePGN = '[Event "Casual Game"]\n[Site "ChessScope"]\n[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 *';
-let history = [], cursor = 0, flipped = false, worker = null, engineReady = false, searching = false, gameHeaders = {}, activeReview = null, ignoreNextBestMove = false, moveQuality = [];
+let history = [], cursor = 0, flipped = false, worker = null, engineReady = false, searching = false, gameHeaders = {}, activeReview = null, ignoreNextBestMove = false, moveQuality = [], reviewEvals = null;
 
 function setMessage(message,error=false){$("import-message").textContent=message;$("import-message").classList.toggle("error",error)}
 function positionAt(index){const g=new Chess();for(let i=0;i<index;i++)g.move(history[i]);return g}
@@ -21,7 +21,7 @@ function renderBoard(){
  }
  $("move-counter").textContent=cursor===0?"Start position":"Move "+Math.ceil(cursor/2)+" · "+(cursor%2?"White":"Black")+" played";
  $("first-move").disabled=cursor===0;$("prev-move").disabled=cursor===0;$("next-move").disabled=cursor===history.length;$("last-move").disabled=cursor===history.length;
- $("move-count-label").textContent=history.length+" plies";$("board-white").textContent=gameHeaders.White||"White";$("board-black").textContent=gameHeaders.Black||"Black";renderMoves();
+ $("move-count-label").textContent=history.length+" plies";$("board-white").textContent=gameHeaders.White||"White";$("board-black").textContent=gameHeaders.Black||"Black";renderMoves();updateReviewPositionUI();
 }
 function renderMoves(){
  const list=$("move-list");list.innerHTML="";
@@ -38,12 +38,12 @@ function renderMoves(){
 }
 function resetEnginePanel(){
  $("eval-number").textContent="—";$("eval-caption").textContent="Run the engine to evaluate this position";$("eval-text").textContent="—";$("eval-black").style.height="50%";
- $("pv-line").textContent="Start an analysis to see the engine's best line.";$("depth-label").textContent="Depth —";$("nodes-label").textContent="Waiting";$("engine-progress-bar").style.width="0";$("engine-live").textContent="READY";
+ $("pv-line").textContent="Start an analysis to see the engine's best line.";$("depth-label").textContent="Depth —";$("nodes-label").textContent="Waiting";$("engine-progress-bar").style.width="0";$("engine-live").textContent="READY";updateReviewPositionUI();
 }
-function goTo(n){cursor=Math.max(0,Math.min(history.length,n));renderBoard();stopSearch();resetEnginePanel()}
+function goTo(n){cursor=Math.max(0,Math.min(history.length,n));stopSearch();resetEnginePanel();renderBoard()}
 function loadPgn(pgn, autoAnalyse=false){
  try{
-  const next=new Chess();next.loadPgn(pgn,{strict:false});history=next.history({verbose:true});moveQuality=[];gameHeaders=next.getHeaders();cursor=history.length;
+  const next=new Chess();next.loadPgn(pgn,{strict:false});history=next.history({verbose:true});moveQuality=[];reviewEvals=null;gameHeaders=next.getHeaders();cursor=history.length;
   $("white-name").textContent=gameHeaders.White||"White";$("black-name").textContent=gameHeaders.Black||"Black";$("game-title").textContent=gameHeaders.Event||"Imported game";
   $("game-event").textContent=[gameHeaders.Site,gameHeaders.Date].filter(Boolean).join(" · ")||"PGN game";$("game-result").textContent=gameHeaders.Result||"*";
   $("pgn-input").value=pgn;setMessage("Loaded successfully · "+history.length+" half-moves.");renderBoard();stopSearch();resetEnginePanel();$("review-status").textContent="Game loaded. Run a full-game review to calculate accuracy and the domination graph.";$("review-progress").style.width="0%";$("review-btn").textContent="✦ Review full game";$("white-accuracy").textContent="—";$("black-accuracy").textContent="—";$("white-move-quality").textContent="Not analysed yet";$("black-move-quality").textContent="Not analysed yet";$("white-quality-counts").innerHTML="";$("black-quality-counts").innerHTML="";$("game-chart").innerHTML='<div class="chart-placeholder">Your game graph will appear here after review.</div>';
@@ -132,6 +132,16 @@ function displayEval(type,value){
  $("eval-number").textContent=score;$("eval-caption").textContent=type==="mate"?"Forced mate detected":(cp>0?"White is better":cp<0?"Black is better":"The position is equal");$("eval-text").textContent=score;
  const whiteShare=100/(1+Math.exp(-cp/260));$("eval-black").style.height=(100-whiteShare)+"%";
 }
+function updateReviewPositionUI(){
+ if(!reviewEvals||!reviewEvals.length)return;
+ const cp=reviewEvals[Math.max(0,Math.min(cursor,reviewEvals.length-1))];
+ const score=(cp/100).toFixed(2).replace(/^(-?)0\./,"$1.");
+ $("eval-number").textContent=score;$("eval-text").textContent=score;
+ $("eval-caption").textContent=cp>5?"White is better":cp< -5?"Black is better":"The position is equal";
+ const whiteShare=100/(1+Math.exp(-cp/260));$("eval-black").style.height=(100-whiteShare)+"%";
+ const marker=$("chart-cursor");
+ if(marker){const left=42,right=16,w=760,pw=w-left-right;const x=left+(reviewEvals.length<2?0:cursor/(reviewEvals.length-1)*pw);marker.setAttribute("x1",x);marker.setAttribute("x2",x);}
+}
 function formatPv(moves){
  const g=positionAt(cursor),out=[];
  for(const uci of moves.slice(0,12)){try{const m=g.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});if(!m)break;out.push(m.san)}catch{break}}
@@ -173,7 +183,7 @@ function completeReviewPosition(review){
 function finishGameReview(review){
  if(activeReview!==review)return;
  activeReview=null;searching=false;
- const evals=review.positions,whiteLoss=[],blackLoss=[];
+ const evals=review.positions;reviewEvals=evals;const whiteLoss=[],blackLoss=[];
  const stats={w:{},b:{}};
  const classify=(loss,isTop,move)=>{
   if(isTop && loss<=5 && /[+#]/.test(move.san))return {key:"brilliant",label:"Brilliant",short:"BRI"};
@@ -203,7 +213,7 @@ function finishGameReview(review){
  $("white-quality-counts").innerHTML=renderCounts("w");$("black-quality-counts").innerHTML=renderCounts("b");
  renderMoves();
  $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth 13. Labels are based on engine evaluation and best-move matching.";
- $("review-btn").disabled=false;$("review-btn").textContent="Review game again";drawDominationChart(evals);
+ $("review-btn").disabled=false;$("review-btn").textContent="Review game again";drawDominationChart(evals);updateReviewPositionUI();
 }
 function drawDominationChart(evals){
  const host=$("game-chart"),w=760,h=250,left=42,right=16,top=14,bottom=32,pw=w-left-right,ph=h-top-bottom,mid=top+ph/2,scale=ph/2/800;
@@ -217,7 +227,8 @@ function drawDominationChart(evals){
  const wp=white.join(" "),bp=black.join(" "),lastX=x(evals.length-1);
  const wa="M "+left+","+mid+" L "+white.join(" L ")+" L "+lastX+","+mid+" Z";
  const ba="M "+left+","+mid+" L "+black.join(" L ")+" L "+lastX+","+mid+" Z";
- host.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="White and Black evaluation advantage across the game"><rect x="'+left+'" y="'+top+'" width="'+pw+'" height="'+ph+'" rx="7" class="chart-bg"/>'+grid+'<path d="'+wa+'" class="white-area"/><path d="'+ba+'" class="black-area"/><polyline points="'+wp+'" class="white-line-outline"/><polyline points="'+wp+'" class="white-line"/><polyline points="'+bp+'" class="black-line"/>'+xticks+'</svg>';
+ host.innerHTML='<svg id="domination-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="White and Black evaluation advantage across the game"><rect x="'+left+'" y="'+top+'" width="'+pw+'" height="'+ph+'" rx="7" class="chart-bg"/>'+grid+'<path d="'+wa+'" class="white-area"/><path d="'+ba+'" class="black-area"/><polyline points="'+wp+'" class="white-line-outline"/><polyline points="'+wp+'" class="white-line"/><polyline points="'+bp+'" class="black-line"/><line id="chart-cursor" x1="'+x(cursor)+'" y1="'+top+'" x2="'+x(cursor)+'" y2="'+(top+ph)+'" stroke="#ffffff" stroke-width="2" stroke-dasharray="4 3" pointer-events="none"/>'+xticks+'</svg>';
+ const svg=$("domination-svg");svg.addEventListener("click",event=>{const rect=svg.getBoundingClientRect(),plotX=(event.clientX-rect.left)/rect.width*w-left;const index=Math.round(Math.max(0,Math.min(1,plotX/pw))*(evals.length-1));goTo(index)});
 }
 
 function analyse(){
