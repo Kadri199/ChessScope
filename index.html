@@ -16,7 +16,7 @@
 <div class="panel-heading"><div><span class="section-kicker">START HERE</span><h2>Import a game</h2></div><span class="heading-icon">↥</span></div>
 <label class="file-drop" id="file-drop" for="pgn-file"><span class="upload-icon">⇧</span><strong>Choose a PGN file</strong><small>Drop a .pgn file here or browse</small><input id="pgn-file" type="file" accept=".pgn,text/plain"></label>
 <div class="or-divider"><span>OR PASTE PGN</span></div><textarea id="pgn-input" spellcheck="false" placeholder='[Event "Casual Game"]&#10;[White "White"]&#10;[Black "Black"]&#10;&#10;1. e4 e5 2. Nf3 Nc6 3. Bb5 a6'></textarea>
-<button id="load-pgn" class="primary-btn">Load game <span>→</span></button><div id="import-message" class="message" role="status">A sample game is ready to explore.</div>
+<button id="load-pgn" class="primary-btn">Load &amp; Analyse <span>→</span></button><div id="import-message" class="message" role="status">A sample game is ready to explore.</div>
 <div class="divider"></div><div class="panel-heading compact"><div><span class="section-kicker">GAME</span><h2 id="game-title">Sample game</h2></div></div>
 <div class="players"><div class="player"><span class="player-piece white-piece">♔</span><div><b id="white-name">White</b><small>White</small></div></div><div class="player"><span class="player-piece black-piece">♚</span><div><b id="black-name">Black</b><small>Black</small></div></div></div>
 <div class="game-meta"><span id="game-event">Friendly match</span><span id="game-result">—</span></div>
@@ -40,7 +40,7 @@
   <div class="accuracy-card white-accuracy-card"><div class="accuracy-player"><span class="accuracy-piece white-piece">♔</span><span>White accuracy</span></div><strong id="white-accuracy">—</strong><small id="white-move-quality">Not analysed yet</small></div>
   <div class="accuracy-card black-accuracy-card"><div class="accuracy-player"><span class="accuracy-piece black-piece">♚</span><span>Black accuracy</span></div><strong id="black-accuracy">—</strong><small id="black-move-quality">Not analysed yet</small></div>
  </div>
- <div class="review-progress"><div id="review-progress"></div></div><div id="review-status" class="review-status">Import a PGN, then run a full-game review.</div>
+ <div class="review-progress"><div id="review-progress"></div></div><div id="review-status" class="review-status">Import a PGN to automatically analyse the full game.</div>
  <div class="chart-heading"><div><h3>Game domination</h3><span>Engine evaluation after every move · centipawns from White’s perspective</span></div><div class="chart-legend"><span><i class="legend-white"></i> White advantage</span><span><i class="legend-black"></i> Black advantage</span></div></div>
  <div id="game-chart" class="game-chart"><div class="chart-placeholder">Your game graph will appear here after review.</div></div>
  <div class="accuracy-note">Accuracy is an estimated ChessScope score based on the engine evaluation lost on each move. It is not an official Chess.com or Lichess accuracy metric. The graph is centred on equality: above zero favours White; below zero favours Black.</div>
