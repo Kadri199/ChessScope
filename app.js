@@ -3,7 +3,7 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
 const $ = (id) => document.getElementById(id);
 const glyph = {wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"};
 const samplePGN = '[Event "Casual Game"]\n[Site "ChessScope"]\n[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 *';
-let history = [], cursor = 0, flipped = false, worker = null, engineReady = false, searching = false, gameHeaders = {}, activeReview = null, ignoreNextBestMove = false;
+let history = [], cursor = 0, flipped = false, worker = null, engineReady = false, searching = false, gameHeaders = {}, activeReview = null, ignoreNextBestMove = false, moveQuality = [];
 
 function setMessage(message,error=false){$("import-message").textContent=message;$("import-message").classList.toggle("error",error)}
 function positionAt(index){const g=new Chess();for(let i=0;i<index;i++)g.move(history[i]);return g}
@@ -30,7 +30,9 @@ function renderMoves(){
   const row=document.createElement("div");row.className="move-row";
   const no=document.createElement("span");no.className="move-no";no.textContent=(i/2+1)+".";
   const white=document.createElement("span");white.className="move-cell"+(cursor===i+1?" active":"");white.textContent=history[i].san;white.title="Jump to this move";white.addEventListener("click",()=>goTo(i+1));
-  const black=document.createElement("span");black.className="move-cell"+(cursor===i+2?" active":"");black.textContent=history[i+1]?.san||"";black.title="Jump to this move";if(history[i+1])black.addEventListener("click",()=>goTo(i+2));
+  const addQuality=(cell,moveIndex)=>{const q=moveQuality[moveIndex];if(q){cell.classList.add("classified",q.key);cell.title=history[moveIndex].san+" · "+q.label;const tag=document.createElement("small");tag.className="move-tag";tag.textContent=q.short;cell.append(tag)}};
+  addQuality(white,i);
+  const black=document.createElement("span");black.className="move-cell"+(cursor===i+2?" active":"");black.textContent=history[i+1]?.san||"";black.title="Jump to this move";if(history[i+1]){black.addEventListener("click",()=>goTo(i+2));addQuality(black,i+1)}
   row.append(no,white,black);list.append(row);
  }
 }
@@ -41,7 +43,7 @@ function resetEnginePanel(){
 function goTo(n){cursor=Math.max(0,Math.min(history.length,n));renderBoard();stopSearch();resetEnginePanel()}
 function loadPgn(pgn, autoAnalyse=false){
  try{
-  const next=new Chess();next.loadPgn(pgn,{strict:false});history=next.history({verbose:true});gameHeaders=next.getHeaders();cursor=history.length;
+  const next=new Chess();next.loadPgn(pgn,{strict:false});history=next.history({verbose:true});moveQuality=[];gameHeaders=next.getHeaders();cursor=history.length;
   $("white-name").textContent=gameHeaders.White||"White";$("black-name").textContent=gameHeaders.Black||"Black";$("game-title").textContent=gameHeaders.Event||"Imported game";
   $("game-event").textContent=[gameHeaders.Site,gameHeaders.Date].filter(Boolean).join(" · ")||"PGN game";$("game-result").textContent=gameHeaders.Result||"*";
   $("pgn-input").value=pgn;setMessage("Loaded successfully · "+history.length+" half-moves.");renderBoard();stopSearch();resetEnginePanel();$("review-status").textContent="Game loaded. Run a full-game review to calculate accuracy and the domination graph.";$("review-progress").style.width="0%";$("review-btn").textContent="✦ Review full game";$("white-accuracy").textContent="—";$("black-accuracy").textContent="—";$("white-move-quality").textContent="Not analysed yet";$("black-move-quality").textContent="Not analysed yet";$("game-chart").innerHTML='<div class="chart-placeholder">Your game graph will appear here after review.</div>';
@@ -109,7 +111,7 @@ function ensureEngine(){
   if(line.startsWith("bestmove")){
    if(ignoreNextBestMove){ignoreNextBestMove=false;return}
    searching=false;
-   if(activeReview && !activeReview.cancelled){completeReviewPosition(activeReview);return}
+   if(activeReview && !activeReview.cancelled){activeReview.bestMoves[activeReview.index]=line.split(/\s+/)[1]||"";completeReviewPosition(activeReview);return}
    $("analyse-btn").disabled=false;$("analyse-btn").innerHTML="<span>✦</span> Analyse again";$("engine-live").textContent="COMPLETE";
   }
  };
@@ -144,7 +146,7 @@ function startGameReview(){
  ensureEngine();
  if(!worker){$("review-btn").disabled=false;$("review-btn").textContent="Try review again";return}
  stopSearch();
- const review={positions:[],index:0,latest:null,cancelled:false};
+ const review={positions:[],bestMoves:[],index:0,latest:null,cancelled:false};
  activeReview=review;searching=true;
  $("review-btn").disabled=true;$("review-btn").textContent="Reviewing game…";
  $("review-status").textContent="Preparing full-game review…";$("review-progress").style.width="0%";
@@ -172,15 +174,35 @@ function finishGameReview(review){
  if(activeReview!==review)return;
  activeReview=null;searching=false;
  const evals=review.positions,whiteLoss=[],blackLoss=[];
+ const stats={w:{},b:{}};
+ const classify=(loss,isTop,move)=>{
+  if(isTop && loss<=5 && /[+#]/.test(move.san))return {key:"brilliant",label:"Brilliant",short:"BRI"};
+  if(isTop)return {key:"great",label:"Great",short:"GREAT"};
+  if(loss<=10)return {key:"best",label:"Best",short:"BEST"};
+  if(loss<=25)return {key:"excellent",label:"Excellent",short:"EXC"};
+  if(loss<=50)return {key:"good",label:"Good",short:"GOOD"};
+  if(loss<=100)return {key:"inaccuracy",label:"Inaccuracy",short:"INAC"};
+  if(loss<=200)return {key:"mistake",label:"Mistake",short:"MIST"};
+  return {key:"blunder",label:"Blunder",short:"BLUND"};
+ };
+ moveQuality=[];
  for(let i=0;i<history.length;i++){
-  const mover=history[i].color,before=evals[i]*(mover==="w"?1:-1),after=evals[i+1]*(mover==="w"?1:-1);
+  const move=history[i],mover=move.color,before=evals[i]*(mover==="w"?1:-1),after=evals[i+1]*(mover==="w"?1:-1);
   const loss=Math.max(0,Math.min(1200,before-after));
   (mover==="w"?whiteLoss:blackLoss).push(loss);
+  const played=move.from+move.to+(move.promotion||"");
+  const isTop=(review.bestMoves[i]||"").slice(0,5)===played;
+  const quality=classify(loss,isTop,move);moveQuality[i]=quality;
+  stats[mover][quality.label]=(stats[mover][quality.label]||0)+1;
  }
  const accuracy=losses=>losses.length?Math.round(losses.reduce((sum,loss)=>sum+100*Math.exp(-loss/180),0)/losses.length):100;
  $("white-accuracy").textContent=accuracy(whiteLoss)+"%";$("black-accuracy").textContent=accuracy(blackLoss)+"%";
  $("white-move-quality").textContent=whiteLoss.length+" moves analysed";$("black-move-quality").textContent=blackLoss.length+" moves analysed";
- $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth 13.";
+ const order=["Brilliant","Great","Best","Excellent","Good","Inaccuracy","Mistake","Blunder"];
+ const renderCounts=side=>order.map(label=>'<span class="quality-count '+label.toLowerCase()+'"><b>'+(stats[side][label]||0)+'</b> '+label+'</span>').join("");
+ $("white-quality-counts").innerHTML=renderCounts("w");$("black-quality-counts").innerHTML=renderCounts("b");
+ renderMoves();
+ $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth 13. Labels are based on engine evaluation and best-move matching.";
  $("review-btn").disabled=false;$("review-btn").textContent="Review game again";drawDominationChart(evals);
 }
 function drawDominationChart(evals){
