@@ -76,7 +76,11 @@ function ensureEngine(){
  if(worker)return;
  $("engine-status").textContent="Loading Stockfish 19…";
  try{
-  worker=new Worker("./engine-worker.js?build=12");
+  const wasmUrl="https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/stockfish-19-lite-single.wasm";
+  const workerUrl=new URL("./engine-worker.js?build=13",import.meta.url);
+  // Stockfish.js reads its WASM location from the worker URL fragment.
+  workerUrl.hash=encodeURIComponent(wasmUrl);
+  worker=new Worker(workerUrl);
  }catch(err){
   engineFailure("Could not create the Stockfish worker: "+err.message);
   return;
