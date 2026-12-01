@@ -1,30 +1,21 @@
 // Stockfish 19 Lite single-threaded worker loader.
-const base = "https://github.com/nmrugg/stockfish.js/releases/download/v19.0.1/";
+// Load the individual npm asset from jsDelivr (not the oversized package root).
+const base = "https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/";
 const engineFile = "stockfish-19-lite-single.js";
-const wasmFile = "stockfish-19-lite-single.wasm";
-
-var Module = {
-  locateFile: function (file) {
-    // This release names its WASM asset differently from the internal
-    // default ("stockfish.wasm"). Map it to the exact published asset.
-    if (file.endsWith(".wasm")) return new URL(wasmFile, base).href;
-    return new URL(file, base).href;
-  },
-  onRuntimeInitialized: function () {
-    postMessage("[loader] Stockfish WASM runtime initialized.");
-  },
-  onAbort: function (reason) {
-    postMessage("[loader-error] Stockfish WASM aborted: " + String(reason));
-  },
-  printErr: function (message) {
-    postMessage("[engine-log] " + String(message));
-  }
-};
 
 try {
-  postMessage("[loader] Loading Stockfish JavaScript…");
+  postMessage("[loader] Loading Stockfish JavaScript from jsDelivr…");
   importScripts(new URL(engineFile, base).href);
-  postMessage("[loader] JavaScript loaded; downloading matching WASM…");
-} catch (error) {
-  postMessage("[loader-error] " + (error && error.message ? error.message : String(error)));
+  postMessage("[loader] Stockfish JavaScript loaded; starting WASM download…");
+} catch (primaryError) {
+  postMessage("[loader] jsDelivr failed; trying unpkg…");
+  try {
+    importScripts("https://unpkg.com/stockfish@19.0.1/bin/stockfish-19-lite-single.js");
+    postMessage("[loader] Stockfish JavaScript loaded from unpkg; starting WASM download…");
+  } catch (fallbackError) {
+    postMessage("[loader-error] Could not load Stockfish JavaScript. jsDelivr: " +
+      (primaryError && primaryError.message ? primaryError.message : String(primaryError)) +
+      " | unpkg: " +
+      (fallbackError && fallbackError.message ? fallbackError.message : String(fallbackError)));
+  }
 }
