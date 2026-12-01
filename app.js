@@ -51,7 +51,7 @@ function loadPgn(pgn, autoAnalyse=false){
 $("load-pgn").addEventListener("click",()=>loadPgn($("pgn-input").value.trim(),true));
 $("pgn-file").addEventListener("change",async e=>{const f=e.target.files?.[0];if(f)loadPgn(await f.text(),true)});
 $("file-drop").addEventListener("dragover",e=>{e.preventDefault();$("file-drop").style.borderColor="#26c6b8"});
-$("file-drop").addEventListener("drop",async e=>{e.preventDefault();const f=e.dataTransfer.files?.[0];if(f)loadPgn(await f.text())});
+$("file-drop").addEventListener("drop",async e=>{e.preventDefault();const f=e.dataTransfer.files?.[0];if(f)loadPgn(await f.text(),true)});
 $("first-move").addEventListener("click",()=>goTo(0));$("prev-move").addEventListener("click",()=>goTo(cursor-1));$("next-move").addEventListener("click",()=>goTo(cursor+1));$("last-move").addEventListener("click",()=>goTo(history.length));
 $("flip-board").addEventListener("click",()=>{flipped=!flipped;renderBoard()});
 
