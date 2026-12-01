@@ -3,7 +3,7 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
 const $ = (id) => document.getElementById(id);
 const glyph = {wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"};
 const samplePGN = '[Event "Casual Game"]\n[Site "ChessScope"]\n[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 *';
-let history = [], cursor = 0, flipped = false, worker = null, engineReady = false, searching = false, gameHeaders = {};
+let history = [], cursor = 0, flipped = false, worker = null, engineReady = false, searching = false, gameHeaders = {}, activeReview = null;
 
 function setMessage(message,error=false){$("import-message").textContent=message;$("import-message").classList.toggle("error",error)}
 function positionAt(index){const g=new Chess();for(let i=0;i<index;i++)g.move(history[i]);return g}
@@ -65,16 +65,30 @@ function ensureEngine(){
   if(line.startsWith("info ")){
    const d=line.match(/\bdepth (\d+)/),score=line.match(/score (cp|mate) (-?\d+)/),pv=line.match(/\bpv (.+)$/),nodes=line.match(/\bnodes (\d+)/);
    if(d){$("depth-label").textContent="Depth "+d[1];$("engine-progress-bar").style.width=Math.min(100,Number(d[1])/30*100)+"%"}
-   if(score)displayEval(score[1],Number(score[2]));
+   if(score){
+    if(activeReview && !activeReview.cancelled){
+     const raw=Number(score[2]), turn=fenAt(activeReview.index).split(" ")[1];
+     activeReview.latest=(score[1]==="mate"?(raw>0?10000:-10000):raw)*(turn==="w"?1:-1);
+    } else displayEval(score[1],Number(score[2]));
+   }
    if(pv)$("pv-line").textContent=formatPv(pv[1].split(" "));
    if(nodes)$("nodes-label").textContent=Number(nodes[1]).toLocaleString()+" nodes";
   }
-  if(line.startsWith("bestmove")){searching=false;$("analyse-btn").disabled=false;$("analyse-btn").innerHTML="<span>✦</span> Analyse again";$("engine-live").textContent="COMPLETE"}
+  if(line.startsWith("bestmove")){
+   searching=false;
+   if(activeReview && !activeReview.cancelled){completeReviewPosition(activeReview);return}
+   $("analyse-btn").disabled=false;$("analyse-btn").innerHTML="<span>✦</span> Analyse again";$("engine-live").textContent="COMPLETE";
+  }
  };
  worker.onerror=()=>{$("engine-status").textContent="Engine failed to load";setMessage("Stockfish could not start. Refresh and try again.",true);searching=false;$("analyse-btn").disabled=false};
  worker.postMessage("uci");
 }
-function stopSearch(){if(worker&&searching){worker.postMessage("stop");searching=false}}
+function stopSearch(){
+ if(activeReview){activeReview.cancelled=true;activeReview=null}
+ if(worker&&searching){worker.postMessage("stop");searching=false}
+ $("review-status").textContent="Review stopped.";
+ $("review-btn").disabled=false;
+}
 function displayEval(type,value){
  const whiteValue=fenAt(cursor).split(" ")[1]==="w"?value:-value;
  const cp=type==="mate"?(whiteValue>0?10000:-10000):whiteValue;
@@ -87,10 +101,66 @@ function formatPv(moves){
  for(const uci of moves.slice(0,12)){try{const m=g.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});if(!m)break;out.push(m.san)}catch{break}}
  return out.length?out.join("  "):"Variation unavailable";
 }
-function analyse(){
+
+function startGameReview(){
+ if(!history.length){$("review-status").textContent="Import a game with moves first.";return}
+ ensureEngine();stopSearch();
+ const review={positions:[],index:0,latest:null,cancelled:false};
+ activeReview=review;searching=true;
+ $("review-btn").disabled=true;$("review-btn").textContent="Reviewing game…";
+ $("review-status").textContent="Preparing full-game review…";$("review-progress").style.width="0%";
+ $("white-accuracy").textContent="—";$("black-accuracy").textContent="—";
+ $("white-move-quality").textContent="Waiting for analysis";$("black-move-quality").textContent="Waiting for analysis";
+ $("game-chart").innerHTML='<div class="chart-placeholder">Stockfish is analysing each position…</div>';
+ const begin=()=>{if(activeReview!==review||review.cancelled)return;if(!engineReady){window.setTimeout(begin,120);return}worker.postMessage("ucinewgame");runReviewPosition(review)};
+ begin();
+}
+function runReviewPosition(review){
+ if(activeReview!==review||review.cancelled)return;
+ if(review.index>history.length){finishGameReview(review);return}
+ review.latest=null;
+ $("review-status").textContent="Analysing position "+(review.index+1)+" of "+(history.length+1)+" · depth 13";
+ worker.postMessage("position fen "+fenAt(review.index));worker.postMessage("go depth 13");
+}
+function completeReviewPosition(review){
+ if(activeReview!==review||review.cancelled)return;
+ review.positions.push(review.latest??0);review.index++;
+ $("review-progress").style.width=(review.index/(history.length+1)*100)+"%";
+ runReviewPosition(review);
+}
+function finishGameReview(review){
+ if(activeReview!==review)return;
+ activeReview=null;searching=false;
+ const evals=review.positions,whiteLoss=[],blackLoss=[];
+ for(let i=0;i<history.length;i++){
+  const mover=history[i].color,before=evals[i]*(mover==="w"?1:-1),after=evals[i+1]*(mover==="w"?1:-1);
+  const loss=Math.max(0,Math.min(1200,before-after));
+  (mover==="w"?whiteLoss:blackLoss).push(loss);
+ }
+ const accuracy=losses=>losses.length?Math.round(losses.reduce((sum,loss)=>sum+100*Math.exp(-loss/180),0)/losses.length):100;
+ $("white-accuracy").textContent=accuracy(whiteLoss)+"%";$("black-accuracy").textContent=accuracy(blackLoss)+"%";
+ $("white-move-quality").textContent=whiteLoss.length+" moves analysed";$("black-move-quality").textContent=blackLoss.length+" moves analysed";
+ $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth 13.";
+ $("review-btn").disabled=false;$("review-btn").textContent="Review game again";drawDominationChart(evals);
+}
+function drawDominationChart(evals){
+ const host=$("game-chart"),w=760,h=250,left=42,right=16,top=14,bottom=32,pw=w-left-right,ph=h-top-bottom,mid=top+ph/2,scale=ph/2/800;
+ const x=i=>left+(evals.length<2?0:i/(evals.length-1)*pw),y=v=>mid-Math.max(-800,Math.min(800,v))*scale;
+ const white=[],black=[];
+ evals.forEach((v,i)=>{white.push(x(i)+","+y(Math.max(0,v)));black.push(x(i)+","+y(Math.min(0,v)))});
+ const ticks=[800,400,0,-400,-800];
+ const grid=ticks.map(v=>{const yy=y(v);return '<line x1="'+left+'" y1="'+yy+'" x2="'+(w-right)+'" y2="'+yy+'" class="chart-grid"/><text x="'+(left-8)+'" y="'+(yy+4)+'" text-anchor="end" class="chart-axis">'+(v>0?"+":"")+(v/100).toFixed(0)+'</text>'}).join("");
+ const step=Math.max(1,Math.ceil((evals.length-1)/8));let xticks="";
+ for(let i=0;i<evals.length;i+=step){const label=i===0?"Start":"Move "+Math.ceil(i/2);xticks+='<text x="'+x(i)+'" y="'+(h-9)+'" text-anchor="middle" class="chart-axis">'+label+'</text>'}
+ const wp=white.join(" "),bp=black.join(" "),lastX=x(evals.length-1);
+ const wa="M "+left+","+mid+" L "+white.join(" L ")+" L "+lastX+","+mid+" Z";
+ const ba="M "+left+","+mid+" L "+black.join(" L ")+" L "+lastX+","+mid+" Z";
+ host.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="White and Black evaluation advantage across the game"><rect x="'+left+'" y="'+top+'" width="'+pw+'" height="'+ph+'" rx="7" class="chart-bg"/>'+grid+'<path d="'+wa+'" class="white-area"/><path d="'+ba+'" class="black-area"/><polyline points="'+wp+'" class="white-line-outline"/><polyline points="'+wp+'" class="white-line"/><polyline points="'+bp+'" class="black-line"/>'+xticks+'</svg>';
+}
+\nfunction analyse(){
  ensureEngine();if(!worker)return;stopSearch();searching=true;
  $("analyse-btn").disabled=true;$("analyse-btn").textContent="Analysing…";$("engine-live").textContent="ANALYSING";$("pv-line").textContent="Searching for the strongest continuation…";$("depth-label").textContent="Depth 0";$("nodes-label").textContent="Starting";
  const begin=()=>{if(!engineReady){window.setTimeout(begin,100);return}worker.postMessage("ucinewgame");worker.postMessage("position fen "+fenAt(cursor));worker.postMessage("go depth 22")};begin();
 }
-$("analyse-btn").addEventListener("click",analyse);
+$("analyse-btn").addEventListener("click",analyse);\n$("review-btn").addEventListener("click",startGameReview);
 $("pgn-input").value=samplePGN;loadPgn(samplePGN);
