@@ -224,7 +224,7 @@ function finishGameReview(review){
  const order=["Brilliant","Great","Best","Excellent","Good","Inaccuracy","Mistake","Blunder"];
  const renderCounts=side=>order.map(label=>'<span class="quality-count '+label.toLowerCase()+'"><b>'+(stats[side][label]||0)+'</b> '+label+'</span>').join("");
  $("white-quality-counts").innerHTML=renderCounts("w");$("black-quality-counts").innerHTML=renderCounts("b");
- renderMoves();
+ renderBoard();
  $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth 14 with MultiPV 2. Labels are engine-based estimates, not Chess.com official ratings.";
  $("review-btn").disabled=false;$("review-btn").textContent="Review game again";drawDominationChart(evals);updateReviewPositionUI();
 }
@@ -247,7 +247,7 @@ function drawDominationChart(evals){
 function analyse(){
  ensureEngine();if(!worker)return;stopSearch();searching=true;
  $("analyse-btn").disabled=true;$("analyse-btn").textContent="Analysing…";$("engine-live").textContent="ANALYSING";$("pv-line").textContent="Searching for the strongest continuation…";$("depth-label").textContent="Depth 0";$("nodes-label").textContent="Starting";
- const begin=()=>{if(!engineReady){window.setTimeout(begin,100);return}worker.postMessage("ucinewgame");worker.postMessage("position fen "+fenAt(cursor));worker.postMessage("go depth 22")};begin();
+ const begin=()=>{if(!engineReady){window.setTimeout(begin,100);return}worker.postMessage("setoption name MultiPV value 1");worker.postMessage("ucinewgame");worker.postMessage("position fen "+fenAt(cursor));worker.postMessage("go depth 22")};begin();
 }
 $("analyse-btn").addEventListener("click",analyse);
 $("review-btn").addEventListener("click",startGameReview);
