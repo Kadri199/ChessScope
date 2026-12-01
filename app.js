@@ -13,7 +13,7 @@ function renderBoard(){
  const files=flipped?["h","g","f","e","d","c","b","a"]:["a","b","c","d","e","f","g","h"];
  const ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1], last=cursor?history[cursor-1]:null;
  for(const rank of ranks)for(const file of files){
-  const square=document.createElement("div");square.className="square "+(((file.charCodeAt(0)-97)+(rank-1))%2===0?"light":"dark");
+  const square=document.createElement("div");square.className="square "+(((file.charCodeAt(0)-97)+(rank-1))%2===0?"dark":"light");
   const piece=board[8-rank][file.charCodeAt(0)-97], sq=file+rank;
   if(last&&(last.from===sq||last.to===sq))square.classList.add(last.from===sq?"last-from":"last-to");
   if(piece){const span=document.createElement("span");span.className="piece "+(piece.color==="w"?"white":"black");span.textContent=glyph[piece.color+piece.type];square.append(span)}
