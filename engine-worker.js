@@ -1,31 +1,24 @@
-// Stockfish 19 Lite, single-threaded WebAssembly worker.
-// The single-threaded build works on GitHub Pages without COOP/COEP headers.
+// Stockfish 19 Lite single-threaded worker.
+// Let the upstream loader fetch its matching WASM file. Avoid manual
+// WASM prefetching and synthetic message dispatch.
 const engineFile = "stockfish-19-lite-single.js";
 const engineBases = [
   "https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/",
   "https://unpkg.com/stockfish@19.0.1/bin/",
   "https://github.com/nmrugg/stockfish.js/releases/download/v19.0.1/"
 ];
-
-let engineLoaded = false;
-let lastError = null;
-
+let loaded = false;
+const errors = [];
 for (const base of engineBases) {
   try {
-    self.Module = {
-      locateFile: (file) => base + file
-    };
+    postMessage("[loader] Loading Stockfish from " + new URL(base).hostname + "…");
+    self.Module = { locateFile: file => new URL(file, base).href };
     importScripts(base + engineFile);
-    engineLoaded = true;
+    loaded = true;
+    postMessage("[loader] Stockfish script loaded; WASM initialization in progress…");
     break;
   } catch (error) {
-    lastError = error;
+    errors.push(new URL(base).hostname + ": " + (error?.message || String(error)));
   }
 }
-
-if (!engineLoaded) {
-  throw new Error(
-    "Unable to load Stockfish 19 from the available CDNs. " +
-    (lastError ? lastError.message : "")
-  );
-}
+if (!loaded) postMessage("[loader-error] Could not load Stockfish JavaScript: " + errors.join(" | "));
