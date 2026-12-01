@@ -5,8 +5,7 @@ const engineFile = "stockfish-19-lite-single.js";
 const wasmFile = "stockfish-19-lite-single.wasm";
 const engineBases = [
   "https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/",
-  "https://unpkg.com/stockfish@19.0.1/bin/",
-  "https://github.com/nmrugg/stockfish.js/releases/download/v19.0.1/"
+  "https://unpkg.com/stockfish@19.0.1/bin/"
 ];
 
 const pendingMessages = [];
