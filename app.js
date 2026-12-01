@@ -44,7 +44,7 @@ function loadPgn(pgn){
   const next=new Chess();next.loadPgn(pgn,{strict:false});history=next.history({verbose:true});gameHeaders=next.getHeaders();cursor=history.length;
   $("white-name").textContent=gameHeaders.White||"White";$("black-name").textContent=gameHeaders.Black||"Black";$("game-title").textContent=gameHeaders.Event||"Imported game";
   $("game-event").textContent=[gameHeaders.Site,gameHeaders.Date].filter(Boolean).join(" · ")||"PGN game";$("game-result").textContent=gameHeaders.Result||"*";
-  $("pgn-input").value=pgn;setMessage("Loaded successfully · "+history.length+" half-moves.");renderBoard();stopSearch();resetEnginePanel();
+  $("pgn-input").value=pgn;setMessage("Loaded successfully · "+history.length+" half-moves.");renderBoard();stopSearch();resetEnginePanel();$("review-status").textContent="Game loaded. Run a full-game review to calculate accuracy and the domination graph.";$("review-progress").style.width="0%";$("review-btn").textContent="✦ Review full game";$("white-accuracy").textContent="—";$("black-accuracy").textContent="—";$("white-move-quality").textContent="Not analysed yet";$("black-move-quality").textContent="Not analysed yet";$("game-chart").innerHTML='<div class="chart-placeholder">Your game graph will appear here after review.</div>';
  }catch(err){setMessage("Could not read this PGN: "+err.message,true)}
 }
 $("load-pgn").addEventListener("click",()=>loadPgn($("pgn-input").value.trim()));
@@ -84,9 +84,10 @@ function ensureEngine(){
  worker.postMessage("uci");
 }
 function stopSearch(){
+ const wasReview=!!activeReview;
  if(activeReview){activeReview.cancelled=true;activeReview=null}
  if(worker&&searching){worker.postMessage("stop");searching=false}
- $("review-status").textContent="Review stopped.";
+ if(wasReview)$("review-status").textContent="Review stopped.";
  $("review-btn").disabled=false;
 }
 function displayEval(type,value){
