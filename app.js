@@ -17,6 +17,7 @@ function renderBoard(){
   const piece=board[8-rank][file.charCodeAt(0)-97], sq=file+rank;
   if(last&&(last.from===sq||last.to===sq))square.classList.add(last.from===sq?"last-from":"last-to");
   if(piece){const span=document.createElement("span");span.className="piece "+(piece.color==="w"?"white":"black");span.textContent=glyph[piece.color+piece.type];square.append(span)}
+  if(last&&last.to===sq&&moveQuality[cursor-1]){const q=moveQuality[cursor-1],badge=document.createElement("span");badge.className="board-quality-icon "+q.key;badge.textContent=q.icon;badge.title=q.label;badge.setAttribute("aria-label",q.label);square.append(badge)}
   const coord=document.createElement("span");coord.className="coord";coord.textContent=(rank=== (flipped?1:8))?file:(file===(flipped?"h":"a")?rank:"");square.append(coord);root.append(square);
  }
  $("move-counter").textContent=cursor===0?"Start position":"Move "+Math.ceil(cursor/2)+" · "+(cursor%2?"White":"Black")+" played";
@@ -102,7 +103,11 @@ function ensureEngine(){
    if(score){
     if(activeReview && !activeReview.cancelled){
      const raw=Number(score[2]), turn=fenAt(activeReview.index).split(" ")[1];
-     activeReview.latest=(score[1]==="mate"?(raw>0?10000:-10000):raw)*(turn==="w"?1:-1);
+     const cp=(score[1]==="mate"?(raw>0?10000:-10000):raw)*(turn==="w"?1:-1);
+     const pvIndex=Number(line.match(/\\bmultipv (\\d+)/)?.[1]||1),depth=Number(d?.[1]||0);
+     const previous=activeReview.pvScores[pvIndex];
+     if(!previous||depth>=previous.depth)activeReview.pvScores[pvIndex]={depth,score:cp};
+     if(pvIndex===1)activeReview.latest=cp;
     } else displayEval(score[1],Number(score[2]));
    }
    if(pv)$("pv-line").textContent=formatPv(pv[1].split(" "));
@@ -156,7 +161,7 @@ function startGameReview(){
  ensureEngine();
  if(!worker){$("review-btn").disabled=false;$("review-btn").textContent="Try review again";return}
  stopSearch();
- const review={positions:[],bestMoves:[],index:0,latest:null,cancelled:false};
+ const review={positions:[],bestMoves:[],positionAlternatives:[],pvScores:{},index:0,latest:null,cancelled:false};
  activeReview=review;searching=true;
  $("review-btn").disabled=true;$("review-btn").textContent="Reviewing game…";
  $("review-status").textContent="Preparing full-game review…";$("review-progress").style.width="0%";
@@ -164,19 +169,19 @@ function startGameReview(){
  $("white-move-quality").textContent="Waiting for analysis";$("black-move-quality").textContent="Waiting for analysis";
  $("game-chart").innerHTML='<div class="chart-placeholder">Stockfish is analysing each position…</div>';
  const waitStarted=Date.now();
- const begin=()=>{if(activeReview!==review||review.cancelled)return;if(!engineReady){if(Date.now()-waitStarted>30000){engineFailure("Stockfish is taking too long to start. Check your connection and refresh the page.");return}window.setTimeout(begin,120);return}worker.postMessage("ucinewgame");runReviewPosition(review)};
+ const begin=()=>{if(activeReview!==review||review.cancelled)return;if(!engineReady){if(Date.now()-waitStarted>30000){engineFailure("Stockfish is taking too long to start. Check your connection and refresh the page.");return}window.setTimeout(begin,120);return}worker.postMessage("setoption name MultiPV value 2");worker.postMessage("ucinewgame");runReviewPosition(review)};
  begin();
 }
 function runReviewPosition(review){
  if(activeReview!==review||review.cancelled)return;
  if(review.index>history.length){finishGameReview(review);return}
- review.latest=null;
- $("review-status").textContent="Analysing position "+(review.index+1)+" of "+(history.length+1)+" · depth 13";
- worker.postMessage("position fen "+fenAt(review.index));worker.postMessage("go depth 13");
+ review.latest=null;review.pvScores={};
+ $("review-status").textContent="Analysing position "+(review.index+1)+" of "+(history.length+1)+" · depth 14 · MultiPV 2";
+ worker.postMessage("position fen "+fenAt(review.index));worker.postMessage("go depth 14");
 }
 function completeReviewPosition(review){
  if(activeReview!==review||review.cancelled)return;
- review.positions.push(review.latest??0);review.index++;
+ review.positions.push(review.latest??0);review.positionAlternatives.push({best:review.pvScores[1]?.score??review.latest??0,second:review.pvScores[2]?.score??review.pvScores[1]?.score??review.latest??0});review.index++;
  $("review-progress").style.width=(review.index/(history.length+1)*100)+"%";
  runReviewPosition(review);
 }
@@ -185,24 +190,32 @@ function finishGameReview(review){
  activeReview=null;searching=false;
  const evals=review.positions;reviewEvals=evals;const whiteLoss=[],blackLoss=[];
  const stats={w:{},b:{}};
- const classify=(loss,isTop,move)=>{
-  if(isTop && loss<=5 && /[+#]/.test(move.san))return {key:"brilliant",label:"Brilliant",short:"BRI"};
-  if(isTop)return {key:"great",label:"Great",short:"GREAT"};
-  if(loss<=10)return {key:"best",label:"Best",short:"BEST"};
-  if(loss<=25)return {key:"excellent",label:"Excellent",short:"EXC"};
-  if(loss<=50)return {key:"good",label:"Good",short:"GOOD"};
-  if(loss<=100)return {key:"inaccuracy",label:"Inaccuracy",short:"INAC"};
-  if(loss<=200)return {key:"mistake",label:"Mistake",short:"MIST"};
-  return {key:"blunder",label:"Blunder",short:"BLUND"};
+ const classify=(loss,isTop,gap,isSacrifice)=>{
+  if(isTop&&isSacrifice&&loss<=15&&gap>=250)return {key:"brilliant",label:"Brilliant",icon:"✦"};
+  if(isTop&&gap>=100)return {key:"great",label:"Great",icon:"★"};
+  if(loss<=10)return {key:"best",label:"Best",icon:"✓"};
+  if(loss<=25)return {key:"excellent",label:"Excellent",icon:"!"};
+  if(loss<=50)return {key:"good",label:"Good",icon:"●"};
+  if(loss<=100)return {key:"inaccuracy",label:"Inaccuracy",icon:"?!"};
+  if(loss<=200)return {key:"mistake",label:"Mistake",icon:"?"};
+  return {key:"blunder",label:"Blunder",icon:"‼"};
  };
  moveQuality=[];
+ const pieceValue={p:1,n:3,b:3,r:5,q:9};
  for(let i=0;i<history.length;i++){
-  const move=history[i],mover=move.color,before=evals[i]*(mover==="w"?1:-1),after=evals[i+1]*(mover==="w"?1:-1);
-  const loss=Math.max(0,Math.min(1200,before-after));
+  const move=history[i],mover=move.color,sign=mover==="w"?1:-1;
+  const alternatives=review.positionAlternatives[i]||{best:evals[i],second:evals[i]};
+  const best=alternatives.best*sign,second=alternatives.second*sign,after=evals[i+1]*sign;
+  const loss=Math.max(0,Math.min(1200,best-after)),gap=Math.max(0,best-second);
   (mover==="w"?whiteLoss:blackLoss).push(loss);
   const played=move.from+move.to+(move.promotion||"");
   const isTop=(review.bestMoves[i]||"").slice(0,5)===played;
-  const quality=classify(loss,isTop,move);moveQuality[i]=quality;
+  let isSacrifice=false;
+  if(isTop&&pieceValue[move.piece]>=3){
+   const afterPosition=positionAt(i+1);
+   isSacrifice=afterPosition.moves({verbose:true}).some(reply=>reply.to===move.to&&reply.captured&&pieceValue[reply.captured]>=3);
+  }
+  const quality=classify(loss,isTop,gap,isSacrifice);moveQuality[i]=quality;
   stats[mover][quality.label]=(stats[mover][quality.label]||0)+1;
  }
  const accuracy=losses=>losses.length?Math.round(losses.reduce((sum,loss)=>sum+100*Math.exp(-loss/180),0)/losses.length):100;
@@ -212,7 +225,7 @@ function finishGameReview(review){
  const renderCounts=side=>order.map(label=>'<span class="quality-count '+label.toLowerCase()+'"><b>'+(stats[side][label]||0)+'</b> '+label+'</span>').join("");
  $("white-quality-counts").innerHTML=renderCounts("w");$("black-quality-counts").innerHTML=renderCounts("b");
  renderMoves();
- $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth 13. Labels are based on engine evaluation and best-move matching.";
+ $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth 14 with MultiPV 2. Labels are engine-based estimates, not Chess.com official ratings.";
  $("review-btn").disabled=false;$("review-btn").textContent="Review game again";drawDominationChart(evals);updateReviewPositionUI();
 }
 function drawDominationChart(evals){
