@@ -76,9 +76,9 @@ function ensureEngine(){
  if(worker)return;
  $("engine-status").textContent="Loading Stockfish 19…";
  try{
-  const wasmUrl="https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/stockfish-19-lite-single.wasm";
-  const workerUrl=new URL("./engine-worker.js?build=13",import.meta.url);
-  // Stockfish.js reads its WASM location from the worker URL fragment.
+  const wasmUrl=new URL("./stockfish-19-lite-single.wasm",import.meta.url).href;
+  const workerUrl=new URL("./engine-worker.js?build=14",import.meta.url);
+  // Use same-origin assets so the browser does not depend on an external CDN.
   workerUrl.hash=encodeURIComponent(wasmUrl);
   worker=new Worker(workerUrl);
  }catch(err){
