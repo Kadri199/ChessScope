@@ -83,6 +83,8 @@ function ensureEngine(){
  },30000);
  worker.onmessage=e=>{
   const line=typeof e.data==="string"?e.data:"";
+  if(line.startsWith("[loader-error]")){engineFailure("Stockfish loader: "+line.replace("[loader-error]","").trim());return}
+  if(line.startsWith("[loader]")){$("engine-status").textContent=line.replace("[loader]","").trim();return}
   if(line==="uciok"){worker.postMessage("isready");return}
   if(line==="readyok"){engineReady=true;window.clearTimeout(startupTimeout);$("engine-status").textContent="Stockfish 19 ready";$("engine-live").textContent="ONLINE";return}
   if(line.startsWith("info ")){
