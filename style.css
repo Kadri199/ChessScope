@@ -34,3 +34,17 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:18px;co
 .move-cell.classified{display:flex;align-items:center;justify-content:space-between;gap:3px}
 .move-tag{font-size:7px;font-weight:800;letter-spacing:.2px;padding:2px 3px;border-radius:3px;background:#30465c;color:#dce8f3}
 .move-cell.active .move-tag{color:white}
+
+
+/* Compact Chess.com-style move-quality symbols shown beside each analysed move */
+.move-cell.classified{display:inline-flex;align-items:center;gap:5px;min-width:0}
+.move-cell .move-tag{display:inline-grid;place-items:center;flex:0 0 16px;width:16px;height:16px;border-radius:50%;font:900 10px/1 Manrope,sans-serif;letter-spacing:-.5px;color:#fff;background:#40566d;vertical-align:middle;box-shadow:0 1px 2px #0005}
+.move-cell.brilliant .move-tag{background:#18a9c7;color:#062b36;font-size:12px}
+.move-cell.great .move-tag{background:#24a66a;color:#062d1a;font-size:11px}
+.move-cell.best .move-tag{background:#3987dc;color:#071f3b;font-size:12px}
+.move-cell.excellent .move-tag{background:#36a86a;color:#062c18;font-size:12px}
+.move-cell.good .move-tag{background:#78a94b;color:#172b08;font-size:9px}
+.move-cell.inaccuracy .move-tag{background:#e0bd36;color:#332600;font-size:8px}
+.move-cell.mistake .move-tag{background:#e18a32;color:#3b1b00;font-size:12px}
+.move-cell.blunder .move-tag{background:#dc4b55;color:#39090e;font-size:12px}
+.move-cell.active .move-tag{box-shadow:0 0 0 1px #ffffffaa,0 1px 3px #0007}
