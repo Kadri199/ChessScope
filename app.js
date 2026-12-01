@@ -30,7 +30,7 @@ function renderMoves(){
   const row=document.createElement("div");row.className="move-row";
   const no=document.createElement("span");no.className="move-no";no.textContent=(i/2+1)+".";
   const white=document.createElement("span");white.className="move-cell"+(cursor===i+1?" active":"");white.textContent=history[i].san;white.title="Jump to this move";white.addEventListener("click",()=>goTo(i+1));
-  const addQuality=(cell,moveIndex)=>{const q=moveQuality[moveIndex];if(q){cell.classList.add("classified",q.key);cell.title=history[moveIndex].san+" · "+q.label;const tag=document.createElement("small");tag.className="move-tag";tag.textContent=q.short;cell.append(tag)}};
+  const addQuality=(cell,moveIndex)=>{const q=moveQuality[moveIndex];if(q){cell.classList.add("classified",q.key);cell.title=history[moveIndex].san+" · "+q.label;const tag=document.createElement("small");tag.className="move-tag";tag.textContent=q.icon;tag.setAttribute("aria-label",q.label);cell.append(tag)}};
   addQuality(white,i);
   const black=document.createElement("span");black.className="move-cell"+(cursor===i+2?" active":"");black.textContent=history[i+1]?.san||"";black.title="Jump to this move";if(history[i+1]){black.addEventListener("click",()=>goTo(i+2));addQuality(black,i+1)}
   row.append(no,white,black);list.append(row);
