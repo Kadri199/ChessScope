@@ -78,7 +78,7 @@ function stopSearch(){if(worker&&searching){worker.postMessage("stop");searching
 function displayEval(type,value){
  const whiteValue=fenAt(cursor).split(" ")[1]==="w"?value:-value;
  const cp=type==="mate"?(whiteValue>0?10000:-10000):whiteValue;
- const score=type==="mate"?(whiteValue>0?"#"+Math.abs(whiteValue):"-#"+Math.abs(whiteValue)):(cp/100).toFixed(2).replace(/^(-?)0\\./,"$1.");
+ const score=type==="mate"?(whiteValue>0?"#"+Math.abs(whiteValue):"-#"+Math.abs(whiteValue)):(cp/100).toFixed(2).replace(/^(-?)0\./,"$1.");
  $("eval-number").textContent=score;$("eval-caption").textContent=type==="mate"?"Forced mate detected":(cp>0?"White is better":cp<0?"Black is better":"The position is equal");$("eval-text").textContent=score;
  const whiteShare=100/(1+Math.exp(-cp/260));$("eval-black").style.height=(100-whiteShare)+"%";
 }
