@@ -1,0 +1,46 @@
+name: Vendor Stockfish assets
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/vendor-stockfish.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download matching Stockfish 19 browser assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm pack stockfish@19.0.1
+          TARBALL="$(ls stockfish-19.0.1.tgz)"
+          mkdir package
+          tar -xzf "$TARBALL" -C package
+          test -s package/package/bin/stockfish-19-lite-single.js
+          test -s package/package/bin/stockfish-19-lite-single.wasm
+          cp package/package/bin/stockfish-19-lite-single.js ./stockfish-19-lite-single.js
+          cp package/package/bin/stockfish-19-lite-single.wasm ./stockfish-19-lite-single.wasm
+          test -s ./stockfish-19-lite-single.js
+          test -s ./stockfish-19-lite-single.wasm
+      - name: Commit engine assets to the Pages branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stockfish-19-lite-single.js stockfish-19-lite-single.wasm
+          if git diff --cached --quiet; then
+            echo "Stockfish assets are already current."
+          else
+            git commit -m "Vendor Stockfish 19 browser engine assets"
+            git push origin HEAD:main
+          fi
