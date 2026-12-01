@@ -1,29 +1,26 @@
-// Cache-busted Stockfish 19 Lite single-threaded loader.
-// The npm package stores browser engine assets in /bin/; the GitHub
-// release assets are at the release root. The matching WASM is resolved
-// from the same base URL by locateFile.
-const engineFile = "stockfish-19-lite-single.js";
+// Stockfish 19 Lite single-threaded loader.
+// Fetch the matching WASM explicitly so it cannot resolve relative to this wrapper.
+const engineFile = 'stockfish-19-lite-single.js';
+const wasmFile = 'stockfish-19-lite-single.wasm';
 const engineBases = [
-  "https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/",
-  "https://unpkg.com/stockfish@19.0.1/bin/",
-  "https://github.com/nmrugg/stockfish.js/releases/download/v19.0.1/"
+  'https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/',
+  'https://unpkg.com/stockfish@19.0.1/bin/',
+  'https://github.com/nmrugg/stockfish.js/releases/download/v19.0.1/'
 ];
-
-let loaded = false;
-let lastError = null;
-
-for (const base of engineBases) {
-  try {
-    self.Module = { locateFile: (file) => base + file };
-    importScripts(base + engineFile);
-    loaded = true;
-    break;
-  } catch (error) {
-    lastError = error;
+(async () => {
+  let lastError;
+  for (const base of engineBases) {
+    try {
+      postMessage('[loader] Downloading Stockfish engine files…');
+      const response = await fetch(base + wasmFile, { mode: 'cors', cache: 'force-cache' });
+      if (!response.ok) throw new Error('WASM download returned HTTP ' + response.status);
+      const wasmBinary = await response.arrayBuffer();
+      if (wasmBinary.byteLength < 1000000) throw new Error('WASM file is unexpectedly small (' + wasmBinary.byteLength + ' bytes)');
+      self.Module = { wasmBinary, locateFile: (file) => base + file };
+      importScripts(base + engineFile);
+      postMessage('[loader] Engine script loaded; waiting for UCI handshake…');
+      return;
+    } catch (error) { lastError = error; }
   }
-}
-
-if (!loaded) {
-  throw new Error("Could not load Stockfish 19 Lite from any configured source. " +
-    (lastError?.message || "Unknown script loading error"));
-}
+  throw lastError || new Error('No Stockfish source could be loaded');
+})().catch(error => postMessage('[loader-error] ' + (error && error.message ? error.message : String(error))));
