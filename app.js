@@ -36,7 +36,7 @@ function renderBoard(){
    if(from&&to){
     const arrow=document.createElementNS("http://www.w3.org/2000/svg","svg");
     arrow.setAttribute("viewBox","0 0 800 800");arrow.setAttribute("class","best-move-arrow");arrow.setAttribute("aria-label","Engine best alternative: "+bestUci.slice(0,4));
-    arrow.innerHTML='<defs><marker id="best-arrow-head" markerWidth="30" markerHeight="30" refX="23" refY="15" orient="auto" markerUnits="userSpaceOnUse"><path d="M2 2 L27 15 L2 28 L8 15 Z" fill="#ffd43b" stroke="#18202a" stroke-width="3"/></marker></defs><line x1="'+(from.x*8)+'" y1="'+(from.y*8)+'" x2="'+(to.x*8)+'" y2="'+(to.y*8)+'" stroke="#18202a" stroke-width="19" stroke-linecap="round" marker-end="url(#best-arrow-head)" opacity=".9"/><line x1="'+(from.x*8)+'" y1="'+(from.y*8)+'" x2="'+(to.x*8)+'" y2="'+(to.y*8)+'" stroke="#ffd43b" stroke-width="11" stroke-linecap="round" marker-end="url(#best-arrow-head)"/>';
+    arrow.innerHTML='<defs><marker id="best-arrow-head" markerWidth="30" markerHeight="30" refX="23" refY="15" orient="auto" markerUnits="userSpaceOnUse"><path d="M2 2 L27 15 L2 28 L8 15 Z" fill="#ffd43b" stroke="#18202a" stroke-width="3"/></marker></defs><line x1="'+from.x+'" y1="'+from.y+'" x2="'+to.x+'" y2="'+to.y+'" stroke="#18202a" stroke-width="19" stroke-linecap="round" marker-end="url(#best-arrow-head)" opacity=".9"/><line x1="'+from.x+'" y1="'+from.y+'" x2="'+to.x+'" y2="'+to.y+'" stroke="#ffd43b" stroke-width="11" stroke-linecap="round" marker-end="url(#best-arrow-head)"/>';
     root.append(arrow);
    }
   }
