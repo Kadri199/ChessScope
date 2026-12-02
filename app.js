@@ -20,6 +20,27 @@ function renderBoard(){
   if(last&&last.to===sq&&moveQuality[cursor-1]){const q=moveQuality[cursor-1],badge=document.createElement("span");badge.className="board-quality-icon "+q.key;badge.textContent=q.icon;badge.title=q.label;badge.setAttribute("aria-label",q.label);badge.style.cssText="position:absolute!important;top:2px!important;right:2px!important;left:auto!important;z-index:20!important;width:19px!important;height:19px!important;min-width:19px!important;min-height:19px!important;max-width:19px!important;max-height:19px!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;border-radius:50%!important;padding:0!important;margin:0!important;font:900 11px/1 Manrope,sans-serif!important;pointer-events:none!important;box-shadow:0 1px 3px #0009!important;border:1px solid #ffffffaa!important;background:"+(q.key==="brilliant"?"#18a9c7":q.key==="great"?"#24a66a":q.key==="best"?"#3987dc":q.key==="excellent"?"#36a86a":q.key==="good"?"#78a94b":q.key==="inaccuracy"?"#e0bd36":q.key==="mistake"?"#e18a32":"#dc4b55")+";color:"+(["brilliant","great","excellent","good","inaccuracy","mistake"].includes(q.key)?"#14202b":"#fff")+";";square.append(badge)}
   const coord=document.createElement("span");coord.className="coord";coord.textContent=(rank=== (flipped?1:8))?file:(file===(flipped?"h":"a")?rank:"");square.append(coord);root.append(square);
  }
+ // After a reviewed mistake, show the engine's first alternative from the
+ // position before the played move (not a suggestion from the current FEN).
+ if(cursor>0&&reviewBestMoves?.[cursor-1]){
+  const index=cursor-1,q=moveQuality[index],best=reviewBestMoves[index],played=history[index];
+  const isError=q&&["inaccuracy","mistake","miss","blunder"].includes(q.key);
+  const bestUci=typeof best==="string"?best:"";
+  const playedUci=played.from+played.to+(played.promotion||"");
+  if(isError&&bestUci.length>=4&&bestUci.slice(0,4)!==playedUci.slice(0,4)){
+   const squarePoint=uciSquare=>{
+    const file=uciSquare[0],rank=Number(uciSquare[1]),col=files.indexOf(file),row=ranks.indexOf(rank);
+    return col<0||row<0?null:{x:(col+.5)*100,y:(row+.5)*100};
+   };
+   const from=squarePoint(bestUci.slice(0,2)),to=squarePoint(bestUci.slice(2,4));
+   if(from&&to){
+    const arrow=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    arrow.setAttribute("viewBox","0 0 800 800");arrow.setAttribute("class","best-move-arrow");arrow.setAttribute("aria-label","Engine best alternative: "+bestUci.slice(0,4));
+    arrow.innerHTML='<defs><marker id="best-arrow-head" markerWidth="30" markerHeight="30" refX="23" refY="15" orient="auto" markerUnits="userSpaceOnUse"><path d="M2 2 L27 15 L2 28 L8 15 Z" fill="#ffd43b" stroke="#18202a" stroke-width="3"/></marker></defs><line x1="'+(from.x*8)+'" y1="'+(from.y*8)+'" x2="'+(to.x*8)+'" y2="'+(to.y*8)+'" stroke="#18202a" stroke-width="19" stroke-linecap="round" marker-end="url(#best-arrow-head)" opacity=".9"/><line x1="'+(from.x*8)+'" y1="'+(from.y*8)+'" x2="'+(to.x*8)+'" y2="'+(to.y*8)+'" stroke="#ffd43b" stroke-width="11" stroke-linecap="round" marker-end="url(#best-arrow-head)"/>';
+    root.append(arrow);
+   }
+  }
+ }
  $("move-counter").textContent=cursor===0?"Start position":"Move "+Math.ceil(cursor/2)+" · "+(cursor%2?"White":"Black")+" played";
  $("first-move").disabled=cursor===0;$("prev-move").disabled=cursor===0;$("next-move").disabled=cursor===history.length;$("last-move").disabled=cursor===history.length;
  $("move-count-label").textContent=history.length+" plies";$("board-white").textContent=gameHeaders.White||"White";$("board-black").textContent=gameHeaders.Black||"Black";renderMoves();updateReviewPositionUI();
