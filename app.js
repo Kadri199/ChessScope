@@ -161,7 +161,7 @@ function startGameReview(){
  ensureEngine();
  if(!worker){$("review-btn").disabled=false;$("review-btn").textContent="Try review again";return}
  stopSearch();
- const reviewDepth=history.length>100?16:history.length>60?18:20;
+ const reviewDepth=history.length>100?9:10;
  const review={positions:[],bestMoves:[],positionAlternatives:[],pvScores:{},index:0,latest:null,cancelled:false,depth:reviewDepth};
  activeReview=review;searching=true;
  $("review-btn").disabled=true;$("review-btn").textContent="Reviewing game…";
@@ -170,14 +170,14 @@ function startGameReview(){
  $("white-move-quality").textContent="Waiting for analysis";$("black-move-quality").textContent="Waiting for analysis";
  $("game-chart").innerHTML='<div class="chart-placeholder">Stockfish is analysing each position…</div>';
  const waitStarted=Date.now();
- const begin=()=>{if(activeReview!==review||review.cancelled)return;if(!engineReady){if(Date.now()-waitStarted>30000){engineFailure("Stockfish is taking too long to start. Check your connection and refresh the page.");return}window.setTimeout(begin,120);return}worker.postMessage("setoption name MultiPV value 3");worker.postMessage("ucinewgame");runReviewPosition(review)};
+ const begin=()=>{if(activeReview!==review||review.cancelled)return;if(!engineReady){if(Date.now()-waitStarted>30000){engineFailure("Stockfish is taking too long to start. Check your connection and refresh the page.");return}window.setTimeout(begin,120);return}worker.postMessage("setoption name MultiPV value 2");worker.postMessage("ucinewgame");runReviewPosition(review)};
  begin();
 }
 function runReviewPosition(review){
  if(activeReview!==review||review.cancelled)return;
  if(review.index>history.length){finishGameReview(review);return}
  review.latest=null;review.pvScores={};
- $("review-status").textContent="Analysing position "+(review.index+1)+" of "+(history.length+1)+" · depth "+review.depth+" · MultiPV 3";
+ $("review-status").textContent="Analysing position "+(review.index+1)+" of "+(history.length+1)+" · depth "+review.depth+" · MultiPV 2";
  worker.postMessage("position fen "+fenAt(review.index));worker.postMessage("go depth "+review.depth);
 }
 function completeReviewPosition(review){
@@ -187,23 +187,31 @@ function completeReviewPosition(review){
  runReviewPosition(review);
 }
 async function findBookMoves(){
- const bookMoves=new Set();let databaseAvailable=false;
- const maxBookPlies=Math.min(history.length,24);
- const endpoints=["https://explorer.lichess.ovh/masters","https://explorer.lichess.ovh/lichess"];
- for(let i=0;i<maxBookPlies;i++){
-  const uci=history[i].from+history[i].to+(history[i].promotion||"");
-  let found=false,hadData=false;
-  for(const endpoint of endpoints){
-   try{
-    const response=await fetch(endpoint+"?variant=standard&fen="+encodeURIComponent(fenAt(i))+"&moves=12&topGames=0",{headers:{Accept:"application/json"}});
-    if(!response.ok)continue;
-    databaseAvailable=true;
-    const data=await response.json();
-    if(Array.isArray(data.moves)&&data.moves.length){hadData=true;if(data.moves.some(m=>m.uci===uci)){found=true;break}}
-   }catch(err){}
+ const bookMoves=new Set(),endpoint="https://explorer.lichess.ovh/lichess";
+ const maxBookPlies=Math.min(history.length,20),results=[];
+ let databaseAvailable=false;
+ // Query opening positions in small parallel batches instead of waiting for
+ // two sequential database requests for every half-move.
+ for(let start=0;start<maxBookPlies;start+=5){
+  const batch=[];
+  for(let i=start;i<Math.min(start+5,maxBookPlies);i++){
+   batch.push((async()=>{
+    try{
+     const response=await fetch(endpoint+"?variant=standard&fen="+encodeURIComponent(fenAt(i))+"&moves=12&topGames=0",{headers:{Accept:"application/json"}});
+     if(!response.ok)return {index:i,ok:false};
+     const data=await response.json();
+     return {index:i,ok:true,moves:Array.isArray(data.moves)?data.moves:[],uci:history[i].from+history[i].to+(history[i].promotion||"")};
+    }catch(err){return {index:i,ok:false}}
+   })());
   }
-  if(found)bookMoves.add(i);
-  else if(hadData||!found)break;
+  results.push(...await Promise.all(batch));
+ }
+ databaseAvailable=results.some(r=>r.ok);
+ results.sort((a,b)=>a.index-b.index);
+ for(const result of results){
+  if(!result.ok)break;
+  if(result.moves.some(move=>move.uci===result.uci))bookMoves.add(result.index);
+  else break;
  }
  return {moves:bookMoves,available:databaseAvailable};
 }
@@ -268,7 +276,7 @@ async function finishGameReview(review){
  $("white-estimated-rating").textContent="~"+estimateRating(whiteAcc);
  $("black-estimated-rating").textContent="~"+estimateRating(blackAcc);
  renderBoard();
- $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth "+review.depth+" with MultiPV 3 · "+(bookDatabaseAvailable?(bookMoves.size+" opening-book moves found (Lichess database)."):"Opening-book lookup unavailable; check your internet connection.");
+ $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth "+review.depth+" with MultiPV 2 · "+(bookDatabaseAvailable?(bookMoves.size+" opening-book moves found (Lichess database)."):"Opening-book lookup unavailable; check your internet connection.");
  $("review-btn").disabled=false;$("review-btn").textContent="Review game again";drawDominationChart(evals);updateReviewPositionUI();
 }
 function drawDominationChart(evals){
