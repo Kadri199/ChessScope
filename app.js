@@ -185,13 +185,32 @@ function completeReviewPosition(review){
  $("review-progress").style.width=(review.index/(history.length+1)*100)+"%";
  runReviewPosition(review);
 }
-function finishGameReview(review){
+async function findBookMoves(){
+ const bookMoves=new Set();
+ const maxBookPlies=Math.min(history.length,24);
+ const endpoints=["https://explorer.lichess.ovh/masters","https://explorer.lichess.ovh/lichess"];
+ for(let i=0;i<maxBookPlies;i++){
+  const uci=history[i].from+history[i].to+(history[i].promotion||"");
+  let found=false,hadData=false;
+  for(const endpoint of endpoints){
+   try{
+    const response=await fetch(endpoint+"?variant=standard&fen="+encodeURIComponent(fenAt(i))+"&moves=12&topGames=0",{headers:{Accept:"application/json"}});
+    if(!response.ok)continue;
+    const data=await response.json();
+    if(Array.isArray(data.moves)&&data.moves.length){hadData=true;if(data.moves.some(m=>m.uci===uci)){found=true;break}}
+   }catch(err){}
+  }
+  if(found)bookMoves.add(i);
+  else if(hadData||!found)break;
+ }
+ return bookMoves;
+}
+async function finishGameReview(review){
  if(activeReview!==review)return;
  activeReview=null;searching=false;
- const evals=review.positions;reviewEvals=evals;const whiteLoss=[],blackLoss=[];
- const stats={w:{},b:{}};
+ const evals=review.positions;reviewEvals=evals;
  const classify=(loss,isTop,gap,isSacrifice,best,after)=>{
-  if(best>=300&&after<100&&loss>=200)return {key:"missed-win",label:"Missed win",icon:"⊗"};
+  if(best>=300&&after<100&&loss>=200)return {key:"miss",label:"Miss",icon:"✕"};
   if(isTop&&isSacrifice&&loss<=15&&gap>=250)return {key:"brilliant",label:"Brilliant",icon:"!!"};
   if(isTop&&gap>=100)return {key:"great",label:"Great",icon:"★"};
   if(loss<=10)return {key:"best",label:"Best",icon:"✓"};
@@ -203,12 +222,12 @@ function finishGameReview(review){
  };
  moveQuality=[];
  const pieceValue={p:1,n:3,b:3,r:5,q:9};
+ const lossesByMove=[];
  for(let i=0;i<history.length;i++){
   const move=history[i],mover=move.color,sign=mover==="w"?1:-1;
   const alternatives=review.positionAlternatives[i]||{best:evals[i],second:evals[i]};
   const best=alternatives.best*sign,second=alternatives.second*sign,after=evals[i+1]*sign;
   const loss=Math.max(0,Math.min(1200,best-after)),gap=Math.max(0,best-second);
-  (mover==="w"?whiteLoss:blackLoss).push(loss);
   const played=move.from+move.to+(move.promotion||"");
   const isTop=(review.bestMoves[i]||"").slice(0,5)===played;
   let isSacrifice=false;
@@ -216,16 +235,28 @@ function finishGameReview(review){
    const afterPosition=positionAt(i+1);
    isSacrifice=afterPosition.moves({verbose:true}).some(reply=>reply.to===move.to&&reply.captured&&pieceValue[reply.captured]>=3);
   }
-  const quality=classify(loss,isTop,gap,isSacrifice,best,after);moveQuality[i]=quality;
-  stats[mover][quality.label]=(stats[mover][quality.label]||0)+1;
+  moveQuality[i]=classify(loss,isTop,gap,isSacrifice,best,after);
+  lossesByMove[i]=loss;
+ }
+ $("review-status").textContent="Engine review complete. Checking opening-book moves…";
+ let bookMoves=new Set();
+ try{bookMoves=await findBookMoves()}catch(err){}
+ if(activeReview&&activeReview!==review)return;
+ for(const i of bookMoves)moveQuality[i]={key:"book",label:"Book",icon:"📖"};
+ const stats={w:{},b:{}},whiteLoss=[],blackLoss=[];
+ for(let i=0;i<history.length;i++){
+  const mover=history[i].color,q=moveQuality[i];
+  stats[mover][q.label]=(stats[mover][q.label]||0)+1;
+  if(q.key!=="book")(mover==="w"?whiteLoss:blackLoss).push(lossesByMove[i]);
  }
  const accuracy=losses=>losses.length?Math.round(losses.reduce((sum,loss)=>sum+100*Math.exp(-loss/180),0)/losses.length):100;
  $("white-accuracy").textContent=accuracy(whiteLoss)+"%";$("black-accuracy").textContent=accuracy(blackLoss)+"%";
- $("white-move-quality").textContent=whiteLoss.length+" moves analysed";$("black-move-quality").textContent=blackLoss.length+" moves analysed";
- const order=["Brilliant","Great","Best","Excellent","Good","Book","Inaccuracy","Mistake","Missed win","Blunder"];
- const icons={"Brilliant":"!!","Great":"★","Best":"✓","Excellent":"!","Good":"●","Book":"▤","Inaccuracy":"?!","Mistake":"?","Missed win":"⊗","Blunder":"??"};
- const rowClass={"Brilliant":"brilliant","Great":"great","Best":"best","Excellent":"excellent","Good":"good","Book":"book","Inaccuracy":"inaccuracy","Mistake":"mistake","Missed win":"missed-win","Blunder":"blunder"};
- $("move-quality-table").innerHTML=order.map(label=>'<div class="quality-table-row '+rowClass[label]+'"><span class="quality-name">'+label+'</span><strong>'+(label==="Book"?"—":(stats.w[label]||0))+'</strong><span class="quality-symbol">'+icons[label]+'</span><strong>'+(label==="Book"?"—":(stats.b[label]||0))+'</strong></div>').join("");
+ $("white-move-quality").textContent=whiteLoss.length+" moves analysed";
+ $("black-move-quality").textContent=blackLoss.length+" moves analysed";
+ const order=["Brilliant","Great","Best","Excellent","Good","Book","Inaccuracy","Mistake","Miss","Blunder"];
+ const icons={"Brilliant":"!!","Great":"★","Best":"✓","Excellent":"!","Good":"●","Book":"📖","Inaccuracy":"?!","Mistake":"?","Miss":"✕","Blunder":"??"};
+ const rowClass={"Brilliant":"brilliant","Great":"great","Best":"best","Excellent":"excellent","Good":"good","Book":"book","Inaccuracy":"inaccuracy","Mistake":"mistake","Miss":"miss","Blunder":"blunder"};
+ $("move-quality-table").innerHTML=order.map(label=>'<div class="quality-table-row '+rowClass[label]+'"><span class="quality-name">'+label+'</span><strong>'+(stats.w[label]||0)+'</strong><span class="quality-symbol">'+icons[label]+'</span><strong>'+(stats.b[label]||0)+'</strong></div>').join("");
  const estimateRating=acc=>{
   const anchors=[[40,600],[50,800],[60,1000],[70,1200],[80,1500],[90,1900],[95,2200],[98,2500],[100,2700]];
   for(let i=1;i<anchors.length;i++){if(acc<=anchors[i][0]){const [a,ra]=anchors[i-1],[b,rb]=anchors[i];return Math.round((ra+(acc-a)/(b-a)*(rb-ra))/50)*50}}
@@ -235,7 +266,7 @@ function finishGameReview(review){
  $("white-estimated-rating").textContent="~"+estimateRating(whiteAcc);
  $("black-estimated-rating").textContent="~"+estimateRating(blackAcc);
  renderBoard();
- $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth 14 with MultiPV 2. Labels are engine-based estimates, not Chess.com official ratings.";
+ $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth 14 with MultiPV 2 · "+bookMoves.size+" opening-book moves found (Lichess database).";
  $("review-btn").disabled=false;$("review-btn").textContent="Review game again";drawDominationChart(evals);updateReviewPositionUI();
 }
 function drawDominationChart(evals){
