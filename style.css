@@ -48,3 +48,35 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:18px;co
 .move-cell.mistake .move-tag{background:#e18a32;color:#3b1b00;font-size:12px}
 .move-cell.blunder .move-tag{background:#dc4b55;color:#39090e;font-size:12px}
 .move-cell.active .move-tag{box-shadow:0 0 0 1px #ffffffaa,0 1px 3px #0007}
+
+
+/* Board move-quality icons: absolute overlays, never participate in square layout */
+.board .square .board-quality-icon{
+  position:absolute;
+  top:3px;
+  right:3px;
+  z-index:5;
+  width:clamp(15px,2.2vw,21px);
+  height:clamp(15px,2.2vw,21px);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  border:1px solid #ffffffaa;
+  border-radius:50%;
+  padding:0;
+  margin:0;
+  font:900 clamp(9px,1.25vw,13px)/1 Manrope,sans-serif;
+  color:#fff;
+  text-shadow:0 1px 2px #0008;
+  box-shadow:0 1px 3px #0008;
+  pointer-events:none;
+}
+.board .square .board-quality-icon.brilliant{background:#18a9c7;color:#062b36;text-shadow:none}
+.board .square .board-quality-icon.great{background:#24a66a;color:#062d1a;text-shadow:none}
+.board .square .board-quality-icon.best{background:#3987dc;color:#fff}
+.board .square .board-quality-icon.excellent{background:#36a86a;color:#062c18;text-shadow:none}
+.board .square .board-quality-icon.good{background:#78a94b;color:#172b08;text-shadow:none}
+.board .square .board-quality-icon.inaccuracy{background:#e0bd36;color:#332600;text-shadow:none}
+.board .square .board-quality-icon.mistake{background:#e18a32;color:#3b1b00;text-shadow:none}
+.board .square .board-quality-icon.blunder{background:#dc4b55;color:#fff}
