@@ -3,7 +3,7 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
 const $ = (id) => document.getElementById(id);
 const glyph = {wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"};
 const samplePGN = '[Event "Casual Game"]\n[Site "ChessScope"]\n[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 *';
-let history = [], cursor = 0, flipped = false, worker = null, engineReady = false, searching = false, gameHeaders = {}, activeReview = null, ignoreNextBestMove = false, moveQuality = [], reviewEvals = null, reviewBestMoves = null;
+let history = [], cursor = 0, flipped = false, worker = null, engineReady = false, searching = false, gameHeaders = {}, activeReview = null, ignoreNextBestMove = false, moveQuality = [], reviewEvals = null, reviewBestMoves = null, liveBestMove = '', autoAnalysisPending = false;
 
 function setMessage(message,error=false){$("import-message").textContent=message;$("import-message").classList.toggle("error",error)}
 function positionAt(index){const g=new Chess();for(let i=0;i<index;i++)g.move(history[i]);return g}
@@ -41,7 +41,7 @@ function resetEnginePanel(){
  $("eval-number").textContent="—";$("eval-caption").textContent="Run the engine to evaluate this position";$("eval-text").textContent="—";$("eval-black").style.height="50%";
  $("pv-line").textContent="Start an analysis to see the engine's best line.";$("depth-label").textContent="Depth —";$("nodes-label").textContent="Waiting";$("engine-progress-bar").style.width="0";$("engine-live").textContent="READY";updateReviewPositionUI();
 }
-function goTo(n){cursor=Math.max(0,Math.min(history.length,n));stopSearch();resetEnginePanel();renderBoard()}
+function goTo(n){cursor=Math.max(0,Math.min(history.length,n));stopSearch();liveBestMove="";resetEnginePanel();renderBoard();autoAnalysePosition()}
 function loadPgn(pgn, autoAnalyse=false){
  try{
   const next=new Chess();next.loadPgn(pgn,{strict:false});history=next.history({verbose:true});moveQuality=[];reviewEvals=null;reviewBestMoves=null;gameHeaders=next.getHeaders();cursor=history.length;
@@ -110,7 +110,7 @@ function ensureEngine(){
      if(pvIndex===1)activeReview.latest=cp;
     } else displayEval(score[1],Number(score[2]));
    }
-   if(pv)$("pv-line").textContent=formatPv(pv[1].split(" "));
+   if(pv){$("pv-line").textContent=formatPv(pv[1].split(" "));if(!activeReview&&autoAnalysisPending){liveBestMove=pv[1].split(/\\s+/)[0]||"";renderBoard()}}
    if(nodes)$("nodes-label").textContent=Number(nodes[1]).toLocaleString()+" nodes";
   }
   if(line.startsWith("bestmove")){
