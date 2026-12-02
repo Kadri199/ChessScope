@@ -187,33 +187,37 @@ function completeReviewPosition(review){
  runReviewPosition(review);
 }
 async function findBookMoves(){
- const bookMoves=new Set(),endpoint="https://explorer.lichess.ovh/lichess";
- const maxBookPlies=Math.min(history.length,20),results=[];
- let databaseAvailable=false;
- // Query opening positions in small parallel batches instead of waiting for
- // two sequential database requests for every half-move.
- for(let start=0;start<maxBookPlies;start+=5){
+ const bookMoves=new Set(),results=[];
+ const maxBookPlies=Math.min(history.length,40);
+ // Check Lichess community games and master games; one failed source
+ // must not cancel the remaining opening-book checks.
+ for(let start=0;start<maxBookPlies;start+=3){
   const batch=[];
-  for(let i=start;i<Math.min(start+5,maxBookPlies);i++){
+  for(let i=start;i<Math.min(start+3,maxBookPlies);i++){
    batch.push((async()=>{
-    try{
-     const response=await fetch(endpoint+"?variant=standard&fen="+encodeURIComponent(fenAt(i))+"&moves=12&topGames=0",{headers:{Accept:"application/json"}});
-     if(!response.ok)return {index:i,ok:false};
-     const data=await response.json();
-     return {index:i,ok:true,moves:Array.isArray(data.moves)?data.moves:[],uci:history[i].from+history[i].to+(history[i].promotion||"")};
-    }catch(err){return {index:i,ok:false}}
+    const uci=history[i].from+history[i].to+(history[i].promotion||"");
+    let checked=false;
+    for(const database of ["lichess","masters"]){
+     try{
+      const url="https://explorer.lichess.ovh/"+database+"?variant=standard&fen="+encodeURIComponent(fenAt(i))+"&moves=12";
+      const response=await fetch(url,{headers:{Accept:"application/json"}});
+      if(!response.ok)continue;
+      checked=true;
+      const data=await response.json();
+      if(Array.isArray(data.moves)&&data.moves.some(move=>move.uci===uci))return {index:i,found:true,checked:true};
+     }catch(err){}
+    }
+    return {index:i,found:false,checked};
    })());
   }
   results.push(...await Promise.all(batch));
  }
- databaseAvailable=results.some(r=>r.ok);
  results.sort((a,b)=>a.index-b.index);
  for(const result of results){
-  if(!result.ok)break;
-  if(result.moves.some(move=>move.uci===result.uci))bookMoves.add(result.index);
-  else break;
+  if(!result.found)break;
+  bookMoves.add(result.index);
  }
- return {moves:bookMoves,available:databaseAvailable};
+ return {moves:bookMoves,available:results.some(r=>r.checked)};
 }
 async function finishGameReview(review){
  if(activeReview!==review)return;
