@@ -3,7 +3,7 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
 const $ = (id) => document.getElementById(id);
 const glyph = {wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"};
 const samplePGN = '[Event "Casual Game"]\n[Site "ChessScope"]\n[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 *';
-let history = [], cursor = 0, flipped = false, worker = null, engineReady = false, searching = false, gameHeaders = {}, activeReview = null, ignoreNextBestMove = false, moveQuality = [], reviewEvals = null;
+let history = [], cursor = 0, flipped = false, worker = null, engineReady = false, searching = false, gameHeaders = {}, activeReview = null, ignoreNextBestMove = false, moveQuality = [], reviewEvals = null, reviewBestMoves = null;
 
 function setMessage(message,error=false){$("import-message").textContent=message;$("import-message").classList.toggle("error",error)}
 function positionAt(index){const g=new Chess();for(let i=0;i<index;i++)g.move(history[i]);return g}
@@ -44,7 +44,7 @@ function resetEnginePanel(){
 function goTo(n){cursor=Math.max(0,Math.min(history.length,n));stopSearch();resetEnginePanel();renderBoard()}
 function loadPgn(pgn, autoAnalyse=false){
  try{
-  const next=new Chess();next.loadPgn(pgn,{strict:false});history=next.history({verbose:true});moveQuality=[];reviewEvals=null;gameHeaders=next.getHeaders();cursor=history.length;
+  const next=new Chess();next.loadPgn(pgn,{strict:false});history=next.history({verbose:true});moveQuality=[];reviewEvals=null;reviewBestMoves=null;gameHeaders=next.getHeaders();cursor=history.length;
   $("white-name").textContent=gameHeaders.White||"White";$("black-name").textContent=gameHeaders.Black||"Black";$("game-title").textContent=gameHeaders.Event||"Imported game";
   $("game-event").textContent=[gameHeaders.Site,gameHeaders.Date].filter(Boolean).join(" · ")||"PGN game";$("game-result").textContent=gameHeaders.Result||"*";
   $("pgn-input").value=pgn;setMessage("Loaded successfully · "+history.length+" half-moves.");renderBoard();stopSearch();resetEnginePanel();$("review-status").textContent="Game loaded. Run a full-game review to calculate accuracy and the domination graph.";$("review-progress").style.width="0%";$("review-btn").textContent="✦ Review full game";$("white-accuracy").textContent="—";$("black-accuracy").textContent="—";$("white-estimated-rating").textContent="—";$("black-estimated-rating").textContent="—";$("move-quality-table").innerHTML='<div class="quality-table-empty">Complete a game review to see move counts.</div>';$("white-move-quality").textContent="Not analysed yet";$("black-move-quality").textContent="Not analysed yet";$("game-chart").innerHTML='<div class="chart-placeholder">Your game graph will appear here after review.</div>';
@@ -222,7 +222,7 @@ async function findBookMoves(){
 async function finishGameReview(review){
  if(activeReview!==review)return;
  activeReview=null;searching=false;
- const evals=review.positions;reviewEvals=evals;
+ const evals=review.positions;reviewEvals=evals;reviewBestMoves=review.bestMoves.slice();
  const classify=(loss,isTop,gap,isSacrifice,best,after)=>{
   if(best>=300&&after<100&&loss>=200)return {key:"miss",label:"Miss",icon:"✕"};
   if(isTop&&isSacrifice&&loss<=10&&gap>=350)return {key:"brilliant",label:"Brilliant",icon:"!!"};
