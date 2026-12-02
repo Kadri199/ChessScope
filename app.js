@@ -161,7 +161,8 @@ function startGameReview(){
  ensureEngine();
  if(!worker){$("review-btn").disabled=false;$("review-btn").textContent="Try review again";return}
  stopSearch();
- const review={positions:[],bestMoves:[],positionAlternatives:[],pvScores:{},index:0,latest:null,cancelled:false};
+ const reviewDepth=history.length>100?16:history.length>60?18:20;
+ const review={positions:[],bestMoves:[],positionAlternatives:[],pvScores:{},index:0,latest:null,cancelled:false,depth:reviewDepth};
  activeReview=review;searching=true;
  $("review-btn").disabled=true;$("review-btn").textContent="Reviewing game…";
  $("review-status").textContent="Preparing full-game review…";$("review-progress").style.width="0%";
@@ -169,15 +170,15 @@ function startGameReview(){
  $("white-move-quality").textContent="Waiting for analysis";$("black-move-quality").textContent="Waiting for analysis";
  $("game-chart").innerHTML='<div class="chart-placeholder">Stockfish is analysing each position…</div>';
  const waitStarted=Date.now();
- const begin=()=>{if(activeReview!==review||review.cancelled)return;if(!engineReady){if(Date.now()-waitStarted>30000){engineFailure("Stockfish is taking too long to start. Check your connection and refresh the page.");return}window.setTimeout(begin,120);return}worker.postMessage("setoption name MultiPV value 2");worker.postMessage("ucinewgame");runReviewPosition(review)};
+ const begin=()=>{if(activeReview!==review||review.cancelled)return;if(!engineReady){if(Date.now()-waitStarted>30000){engineFailure("Stockfish is taking too long to start. Check your connection and refresh the page.");return}window.setTimeout(begin,120);return}worker.postMessage("setoption name MultiPV value 3");worker.postMessage("ucinewgame");runReviewPosition(review)};
  begin();
 }
 function runReviewPosition(review){
  if(activeReview!==review||review.cancelled)return;
  if(review.index>history.length){finishGameReview(review);return}
  review.latest=null;review.pvScores={};
- $("review-status").textContent="Analysing position "+(review.index+1)+" of "+(history.length+1)+" · depth 14 · MultiPV 2";
- worker.postMessage("position fen "+fenAt(review.index));worker.postMessage("go depth 14");
+ $("review-status").textContent="Analysing position "+(review.index+1)+" of "+(history.length+1)+" · depth "+review.depth+" · MultiPV 3";
+ worker.postMessage("position fen "+fenAt(review.index));worker.postMessage("go depth "+review.depth);
 }
 function completeReviewPosition(review){
  if(activeReview!==review||review.cancelled)return;
@@ -212,8 +213,8 @@ async function finishGameReview(review){
  const evals=review.positions;reviewEvals=evals;
  const classify=(loss,isTop,gap,isSacrifice,best,after)=>{
   if(best>=300&&after<100&&loss>=200)return {key:"miss",label:"Miss",icon:"✕"};
-  if(isTop&&isSacrifice&&loss<=15&&gap>=250)return {key:"brilliant",label:"Brilliant",icon:"!!"};
-  if(isTop&&gap>=100)return {key:"great",label:"Great",icon:"★"};
+  if(isTop&&isSacrifice&&loss<=10&&gap>=350)return {key:"brilliant",label:"Brilliant",icon:"!!"};
+  if(isTop&&loss<=10&&gap>=250)return {key:"great",label:"Great",icon:"★"};
   if(loss<=10)return {key:"best",label:"Best",icon:"✓"};
   if(loss<=25)return {key:"excellent",label:"Excellent",icon:"!"};
   if(loss<=50)return {key:"good",label:"Good",icon:"●"};
@@ -267,7 +268,7 @@ async function finishGameReview(review){
  $("white-estimated-rating").textContent="~"+estimateRating(whiteAcc);
  $("black-estimated-rating").textContent="~"+estimateRating(blackAcc);
  renderBoard();
- $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth 14 with MultiPV 2 · "+(bookDatabaseAvailable?(bookMoves.size+" opening-book moves found (Lichess database)."):"Opening-book lookup unavailable; check your internet connection.");
+ $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth "+review.depth+" with MultiPV 3 · "+(bookDatabaseAvailable?(bookMoves.size+" opening-book moves found (Lichess database)."):"Opening-book lookup unavailable; check your internet connection.");
  $("review-btn").disabled=false;$("review-btn").textContent="Review game again";drawDominationChart(evals);updateReviewPositionUI();
 }
 function drawDominationChart(evals){
