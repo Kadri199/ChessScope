@@ -36,7 +36,15 @@ function renderBoard(){
    if(from&&to){
     const arrow=document.createElementNS("http://www.w3.org/2000/svg","svg");
     arrow.setAttribute("viewBox","0 0 800 800");arrow.setAttribute("class","best-move-arrow");arrow.setAttribute("aria-label","Engine best alternative: "+bestUci.slice(0,4));
-    arrow.innerHTML='<defs><marker id="best-arrow-head" markerWidth="30" markerHeight="30" refX="23" refY="15" orient="auto" markerUnits="userSpaceOnUse"><path d="M2 2 L27 15 L2 28 L8 15 Z" fill="#ffd43b" stroke="#18202a" stroke-width="3"/></marker></defs><line x1="'+from.x+'" y1="'+from.y+'" x2="'+to.x+'" y2="'+to.y+'" stroke="#18202a" stroke-width="19" stroke-linecap="round" marker-end="url(#best-arrow-head)" opacity=".9"/><line x1="'+from.x+'" y1="'+from.y+'" x2="'+to.x+'" y2="'+to.y+'" stroke="#ffd43b" stroke-width="11" stroke-linecap="round" marker-end="url(#best-arrow-head)"/>';
+    // Knight alternatives follow a curved L-shaped route; other pieces keep a straight arrow.
+    const sourcePiece=positionAt(index).get(bestUci.slice(0,2));
+    let arrowPath;
+    if(sourcePiece?.type==="n"){
+     const dx=to.x-from.x,dy=to.y-from.y,length=Math.hypot(dx,dy)||1;
+     const bend=95,controlX=(from.x+to.x)/2-(dy/length)*bend,controlY=(from.y+to.y)/2+(dx/length)*bend;
+     arrowPath='M '+from.x+' '+from.y+' Q '+controlX+' '+controlY+' '+to.x+' '+to.y;
+    }else arrowPath='M '+from.x+' '+from.y+' L '+to.x+' '+to.y;
+    arrow.innerHTML='<defs><marker id="best-arrow-head" markerWidth="30" markerHeight="30" refX="23" refY="15" orient="auto" markerUnits="userSpaceOnUse"><path d="M2 2 L27 15 L2 28 L8 15 Z" fill="#ffd43b"/></marker></defs><path d="'+arrowPath+'" fill="none" stroke="#ffd43b" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#best-arrow-head)"/>';
     root.append(arrow);
    }
   }
