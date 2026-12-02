@@ -190,7 +190,8 @@ function finishGameReview(review){
  activeReview=null;searching=false;
  const evals=review.positions;reviewEvals=evals;const whiteLoss=[],blackLoss=[];
  const stats={w:{},b:{}};
- const classify=(loss,isTop,gap,isSacrifice)=>{
+ const classify=(loss,isTop,gap,isSacrifice,best,after)=>{
+  if(best>=300&&after<100&&loss>=200)return {key:"missed-win",label:"Missed win",icon:"⊗"};
   if(isTop&&isSacrifice&&loss<=15&&gap>=250)return {key:"brilliant",label:"Brilliant",icon:"✦"};
   if(isTop&&gap>=100)return {key:"great",label:"Great",icon:"★"};
   if(loss<=10)return {key:"best",label:"Best",icon:"✓"};
@@ -215,15 +216,24 @@ function finishGameReview(review){
    const afterPosition=positionAt(i+1);
    isSacrifice=afterPosition.moves({verbose:true}).some(reply=>reply.to===move.to&&reply.captured&&pieceValue[reply.captured]>=3);
   }
-  const quality=classify(loss,isTop,gap,isSacrifice);moveQuality[i]=quality;
+  const quality=classify(loss,isTop,gap,isSacrifice,best,after);moveQuality[i]=quality;
   stats[mover][quality.label]=(stats[mover][quality.label]||0)+1;
  }
  const accuracy=losses=>losses.length?Math.round(losses.reduce((sum,loss)=>sum+100*Math.exp(-loss/180),0)/losses.length):100;
  $("white-accuracy").textContent=accuracy(whiteLoss)+"%";$("black-accuracy").textContent=accuracy(blackLoss)+"%";
  $("white-move-quality").textContent=whiteLoss.length+" moves analysed";$("black-move-quality").textContent=blackLoss.length+" moves analysed";
- const order=["Brilliant","Great","Best","Excellent","Good","Inaccuracy","Mistake","Blunder"];
- const renderCounts=side=>order.map(label=>'<span class="quality-count '+label.toLowerCase()+'"><b>'+(stats[side][label]||0)+'</b> '+label+'</span>').join("");
- $("white-quality-counts").innerHTML=renderCounts("w");$("black-quality-counts").innerHTML=renderCounts("b");
+ const order=["Brilliant","Great","Best","Excellent","Good","Book","Inaccuracy","Mistake","Missed win","Blunder"];
+ const icons={"Brilliant":"✦","Great":"★","Best":"✓","Excellent":"!","Good":"●","Book":"▤","Inaccuracy":"?!","Mistake":"?","Missed win":"⊗","Blunder":"‼"};
+ const rowClass={"Brilliant":"brilliant","Great":"great","Best":"best","Excellent":"excellent","Good":"good","Book":"book","Inaccuracy":"inaccuracy","Mistake":"mistake","Missed win":"missed-win","Blunder":"blunder"};
+ $("move-quality-table").innerHTML=order.map(label=>'<div class="quality-table-row '+rowClass[label]+'"><span class="quality-name">'+label+'</span><strong>'+(label==="Book"?"—":(stats.w[label]||0))+'</strong><span class="quality-symbol">'+icons[label]+'</span><strong>'+(label==="Book"?"—":(stats.b[label]||0))+'</strong></div>').join("");
+ const estimateRating=acc=>{
+  const anchors=[[40,600],[50,800],[60,1000],[70,1200],[80,1500],[90,1900],[95,2200],[98,2500],[100,2700]];
+  for(let i=1;i<anchors.length;i++){if(acc<=anchors[i][0]){const [a,ra]=anchors[i-1],[b,rb]=anchors[i];return Math.round((ra+(acc-a)/(b-a)*(rb-ra))/50)*50}}
+  return 2700;
+ };
+ const whiteAcc=accuracy(whiteLoss),blackAcc=accuracy(blackLoss);
+ $("white-estimated-rating").textContent="~"+estimateRating(whiteAcc);
+ $("black-estimated-rating").textContent="~"+estimateRating(blackAcc);
  renderBoard();
  $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth 14 with MultiPV 2. Labels are engine-based estimates, not Chess.com official ratings.";
  $("review-btn").disabled=false;$("review-btn").textContent="Review game again";drawDominationChart(evals);updateReviewPositionUI();
