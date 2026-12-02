@@ -186,7 +186,7 @@ function completeReviewPosition(review){
  runReviewPosition(review);
 }
 async function findBookMoves(){
- const bookMoves=new Set();
+ const bookMoves=new Set();let databaseAvailable=false;
  const maxBookPlies=Math.min(history.length,24);
  const endpoints=["https://explorer.lichess.ovh/masters","https://explorer.lichess.ovh/lichess"];
  for(let i=0;i<maxBookPlies;i++){
@@ -196,6 +196,7 @@ async function findBookMoves(){
    try{
     const response=await fetch(endpoint+"?variant=standard&fen="+encodeURIComponent(fenAt(i))+"&moves=12&topGames=0",{headers:{Accept:"application/json"}});
     if(!response.ok)continue;
+    databaseAvailable=true;
     const data=await response.json();
     if(Array.isArray(data.moves)&&data.moves.length){hadData=true;if(data.moves.some(m=>m.uci===uci)){found=true;break}}
    }catch(err){}
@@ -203,7 +204,7 @@ async function findBookMoves(){
   if(found)bookMoves.add(i);
   else if(hadData||!found)break;
  }
- return bookMoves;
+ return {moves:bookMoves,available:databaseAvailable};
 }
 async function finishGameReview(review){
  if(activeReview!==review)return;
@@ -239,8 +240,8 @@ async function finishGameReview(review){
   lossesByMove[i]=loss;
  }
  $("review-status").textContent="Engine review complete. Checking opening-book moves…";
- let bookMoves=new Set();
- try{bookMoves=await findBookMoves()}catch(err){}
+ let bookMoves=new Set(),bookDatabaseAvailable=false;
+ try{const bookResult=await findBookMoves();bookMoves=bookResult.moves;bookDatabaseAvailable=bookResult.available}catch(err){}
  if(activeReview&&activeReview!==review)return;
  for(const i of bookMoves)moveQuality[i]={key:"book",label:"Book",icon:"📖"};
  const stats={w:{},b:{}},whiteLoss=[],blackLoss=[];
@@ -266,7 +267,7 @@ async function finishGameReview(review){
  $("white-estimated-rating").textContent="~"+estimateRating(whiteAcc);
  $("black-estimated-rating").textContent="~"+estimateRating(blackAcc);
  renderBoard();
- $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth 14 with MultiPV 2 · "+bookMoves.size+" opening-book moves found (Lichess database).";
+ $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth 14 with MultiPV 2 · "+(bookDatabaseAvailable?(bookMoves.size+" opening-book moves found (Lichess database)."):"Opening-book lookup unavailable; check your internet connection.");
  $("review-btn").disabled=false;$("review-btn").textContent="Review game again";drawDominationChart(evals);updateReviewPositionUI();
 }
 function drawDominationChart(evals){
