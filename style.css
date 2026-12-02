@@ -109,3 +109,11 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:18px;co
 .quality-table-row.blunder .quality-symbol{background:#dc4b55}
 .quality-table-empty{padding:14px 10px;color:#8298af;font-size:10px}
 @media(max-width:520px){.quality-table-wrap{padding:13px 10px}.quality-table-head,.quality-table-row{grid-template-columns:minmax(95px,1fr) 48px 38px 48px;gap:4px;padding:8px 5px}.quality-table{font-size:10px}.quality-table-heading{align-items:flex-start;flex-direction:column}}
+
+/* Requested notation: double exclamation for Brilliant, double question for Blunder */
+.move-cell.brilliant .move-tag{font-size:9px;letter-spacing:-1px;background:#18a9c7;color:#062b36}
+.move-cell.blunder .move-tag{font-size:9px;letter-spacing:-1px;background:#dc4b55;color:#fff}
+.quality-table-row.brilliant .quality-symbol{background:#18a9c7;color:#062b36;font-size:12px;letter-spacing:-1px}
+.quality-table-row.blunder .quality-symbol{background:#dc4b55;color:#fff;font-size:12px;letter-spacing:-1px}
+.board .square .board-quality-icon.brilliant{background:#18a9c7;color:#062b36}
+.board .square .board-quality-icon.blunder{background:#dc4b55;color:#fff}
