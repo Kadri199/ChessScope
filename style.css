@@ -117,3 +117,7 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:18px;co
 .quality-table-row.blunder .quality-symbol{background:#dc4b55;color:#fff;font-size:12px;letter-spacing:-1px}
 .board .square .board-quality-icon.brilliant{background:#18a9c7;color:#062b36}
 .board .square .board-quality-icon.blunder{background:#dc4b55;color:#fff}
+
+/* Opening-book and missed-win labels */
+.move-cell.book .move-tag,.board .square .board-quality-icon.book,.quality-table-row.book .quality-symbol{background:#8067b2;color:#fff}
+.move-cell.miss .move-tag,.board .square .board-quality-icon.miss,.quality-table-row.miss .quality-symbol{background:#dc3545;color:#fff;font-size:12px}
