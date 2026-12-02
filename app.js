@@ -192,14 +192,14 @@ function finishGameReview(review){
  const stats={w:{},b:{}};
  const classify=(loss,isTop,gap,isSacrifice,best,after)=>{
   if(best>=300&&after<100&&loss>=200)return {key:"missed-win",label:"Missed win",icon:"⊗"};
-  if(isTop&&isSacrifice&&loss<=15&&gap>=250)return {key:"brilliant",label:"Brilliant",icon:"✦"};
+  if(isTop&&isSacrifice&&loss<=15&&gap>=250)return {key:"brilliant",label:"Brilliant",icon:"!!"};
   if(isTop&&gap>=100)return {key:"great",label:"Great",icon:"★"};
   if(loss<=10)return {key:"best",label:"Best",icon:"✓"};
   if(loss<=25)return {key:"excellent",label:"Excellent",icon:"!"};
   if(loss<=50)return {key:"good",label:"Good",icon:"●"};
   if(loss<=100)return {key:"inaccuracy",label:"Inaccuracy",icon:"?!"};
   if(loss<=200)return {key:"mistake",label:"Mistake",icon:"?"};
-  return {key:"blunder",label:"Blunder",icon:"‼"};
+  return {key:"blunder",label:"Blunder",icon:"??"};
  };
  moveQuality=[];
  const pieceValue={p:1,n:3,b:3,r:5,q:9};
@@ -223,7 +223,7 @@ function finishGameReview(review){
  $("white-accuracy").textContent=accuracy(whiteLoss)+"%";$("black-accuracy").textContent=accuracy(blackLoss)+"%";
  $("white-move-quality").textContent=whiteLoss.length+" moves analysed";$("black-move-quality").textContent=blackLoss.length+" moves analysed";
  const order=["Brilliant","Great","Best","Excellent","Good","Book","Inaccuracy","Mistake","Missed win","Blunder"];
- const icons={"Brilliant":"✦","Great":"★","Best":"✓","Excellent":"!","Good":"●","Book":"▤","Inaccuracy":"?!","Mistake":"?","Missed win":"⊗","Blunder":"‼"};
+ const icons={"Brilliant":"!!","Great":"★","Best":"✓","Excellent":"!","Good":"●","Book":"▤","Inaccuracy":"?!","Mistake":"?","Missed win":"⊗","Blunder":"??"};
  const rowClass={"Brilliant":"brilliant","Great":"great","Best":"best","Excellent":"excellent","Good":"good","Book":"book","Inaccuracy":"inaccuracy","Mistake":"mistake","Missed win":"missed-win","Blunder":"blunder"};
  $("move-quality-table").innerHTML=order.map(label=>'<div class="quality-table-row '+rowClass[label]+'"><span class="quality-name">'+label+'</span><strong>'+(label==="Book"?"—":(stats.w[label]||0))+'</strong><span class="quality-symbol">'+icons[label]+'</span><strong>'+(label==="Book"?"—":(stats.b[label]||0))+'</strong></div>').join("");
  const estimateRating=acc=>{
