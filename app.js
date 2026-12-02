@@ -48,7 +48,7 @@ function loadPgn(pgn, autoAnalyse=false){
   $("white-name").textContent=gameHeaders.White||"White";$("black-name").textContent=gameHeaders.Black||"Black";$("game-title").textContent=gameHeaders.Event||"Imported game";
   $("game-event").textContent=[gameHeaders.Site,gameHeaders.Date].filter(Boolean).join(" · ")||"PGN game";$("game-result").textContent=gameHeaders.Result||"*";
   $("pgn-input").value=pgn;setMessage("Loaded successfully · "+history.length+" half-moves.");renderBoard();stopSearch();resetEnginePanel();$("review-status").textContent="Game loaded. Run a full-game review to calculate accuracy and the domination graph.";$("review-progress").style.width="0%";$("review-btn").textContent="✦ Review full game";$("white-accuracy").textContent="—";$("black-accuracy").textContent="—";$("white-estimated-rating").textContent="—";$("black-estimated-rating").textContent="—";$("move-quality-table").innerHTML='<div class="quality-table-empty">Complete a game review to see move counts.</div>';$("white-move-quality").textContent="Not analysed yet";$("black-move-quality").textContent="Not analysed yet";$("game-chart").innerHTML='<div class="chart-placeholder">Your game graph will appear here after review.</div>';
-  if(autoAnalyse && history.length) startGameReview();
+  if(autoAnalyse && history.length) startGameReview(); else autoAnalysePosition();
  }catch(err){setMessage("Could not read this PGN: "+err.message,true)}
 }
 $("load-pgn").addEventListener("click",()=>loadPgn($("pgn-input").value.trim(),true));
@@ -110,7 +110,7 @@ function ensureEngine(){
      if(pvIndex===1)activeReview.latest=cp;
     } else displayEval(score[1],Number(score[2]));
    }
-   if(pv){$("pv-line").textContent=formatPv(pv[1].split(" "));if(!activeReview&&autoAnalysisPending){liveBestMove=pv[1].split(/\\s+/)[0]||"";renderBoard()}}
+   if(pv){$("pv-line").textContent=formatPv(pv[1].split(" "));if(!activeReview&&autoAnalysisPending){liveBestMove=pv[1].split(/\s+/)[0]||"";renderBoard()}}
    if(nodes)$("nodes-label").textContent=Number(nodes[1]).toLocaleString()+" nodes";
   }
   if(line.startsWith("bestmove")){
@@ -299,6 +299,19 @@ function drawDominationChart(evals){
  const svg=$("domination-svg");svg.addEventListener("click",event=>{const rect=svg.getBoundingClientRect(),plotX=(event.clientX-rect.left)/rect.width*w-left;const index=Math.round(Math.max(0,Math.min(1,plotX/pw))*(evals.length-1));goTo(index)});
 }
 
+function autoAnalysePosition(){
+ if(!history.length||activeReview)return;
+ ensureEngine();if(!worker)return;
+ autoAnalysisPending=true;searching=true;
+ $("engine-live").textContent="ANALYSING";$("depth-label").textContent="Depth 0";$("nodes-label").textContent="Starting";
+ const positionFen=fenAt(cursor);
+ const begin=()=>{if(!autoAnalysisPending||positionFen!==fenAt(cursor))return;
+  if(!engineReady){window.setTimeout(begin,100);return}
+  worker.postMessage("setoption name MultiPV value 1");
+  worker.postMessage("position fen "+positionFen);
+  worker.postMessage("go depth 14");
+ };begin();
+}
 function analyse(){
  ensureEngine();if(!worker)return;stopSearch();searching=true;
  $("analyse-btn").disabled=true;$("analyse-btn").textContent="Analysing…";$("engine-live").textContent="ANALYSING";$("pv-line").textContent="Searching for the strongest continuation…";$("depth-label").textContent="Depth 0";$("nodes-label").textContent="Starting";
