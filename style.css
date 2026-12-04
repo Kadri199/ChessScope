@@ -149,10 +149,54 @@ textarea,.pv-box{background:#050f25;border-color:#1c3c70;color:#dceaff}textarea:
 .board-controls .nav-btn,.board-controls .flip-btn{background:#10254a;border-color:#244b8e;color:#d9eaff}.eval-rail{box-shadow:0 0 0 1px #23477f}
 footer{border-color:#19376a;color:#7f9fce}.footer-logo{color:#b9d7ff}.footer-links a{color:#51baff}
 @media(max-width:700px){.shell{padding:19px 11px}.hero{margin-bottom:18px}.hero h1{letter-spacing:-1.4px}.review-panel{padding:14px;border-radius:17px}.review-heading{gap:12px}.accuracy-grid{gap:10px}.accuracy-card{padding:15px}.quality-table-wrap{padding:13px 9px}.chart-heading{gap:9px}.game-chart,.chart-placeholder{min-height:190px}.review-btn{min-height:45px}}
-/* liquid progress on action buttons */
-.primary-btn.liquid-progress,.review-btn.liquid-progress{position:relative;isolation:isolate;overflow:hidden;background:#102b55!important;border:1px solid #2676cb;color:#f5fbff!important;transition:box-shadow .25s ease,border-color .25s ease;box-shadow:0 0 0 1px #1a5da633,0 7px 22px #075be533}
-.primary-btn.liquid-progress::before,.review-btn.liquid-progress::before{content:"";position:absolute;z-index:-1;left:-8%;bottom:0;width:116%;height:var(--fill,0%);background:linear-gradient(180deg,#20e4b0 0%,#0ab6dc 52%,#1479ff 100%);border-radius:48% 52% 0 0 / 13px 16px 0 0;transition:height .22s linear;animation:button-liquid-wave 2.4s ease-in-out infinite}
-.primary-btn.liquid-progress::after,.review-btn.liquid-progress::after{content:"";position:absolute;z-index:-1;left:-12%;bottom:calc(var(--fill,0%) - 5px);width:124%;height:11px;border-radius:50%;background:#8bffe2aa;filter:blur(1px);transition:bottom .22s linear}
-.primary-btn.liquid-progress span{position:relative;z-index:1}.primary-btn.liquid-progress:hover,.review-btn.liquid-progress:hover{filter:brightness(1.04)}
-@keyframes button-liquid-wave{0%,100%{border-radius:48% 52% 0 0 / 13px 16px 0 0;transform:translateX(-1%)}50%{border-radius:53% 47% 0 0 / 17px 11px 0 0;transform:translateX(1%)}}
-@media(prefers-reduced-motion:reduce){.primary-btn.liquid-progress::before,.review-btn.liquid-progress::before{animation:none}}
+/* Liquid progress: a real repeating wave with a matching illuminated waterline */
+.primary-btn.liquid-progress,.review-btn.liquid-progress{
+ position:relative;isolation:isolate;overflow:hidden;
+ background:#102b55!important;border:1px solid #2676cb;
+ color:#f5fbff!important;
+ box-shadow:0 0 0 1px #1a5da633,0 7px 22px #075be533;
+ transition:box-shadow .25s ease,border-color .25s ease;
+}
+.primary-btn.liquid-progress::before,.review-btn.liquid-progress::before{
+ content:"";position:absolute;z-index:0;left:-5%;bottom:0;
+ width:110%;height:var(--fill,0%);
+ background:linear-gradient(180deg,#25e9bd 0%,#12c9c9 34%,#0a9bdc 68%,#1479ff 100%);
+ clip-path:polygon(
+  0 2.5%,5% 0%,10% 2.5%,15% 7%,20% 9%,25% 7%,30% 2.5%,
+  35% 0%,40% 2.5%,45% 7%,50% 9%,55% 7%,60% 2.5%,
+  65% 0%,70% 2.5%,75% 7%,80% 9%,85% 7%,90% 2.5%,
+  95% 0%,100% 2.5%,100% 100%,0 100%
+ );
+ transition:height .22s linear;
+ animation:liquid-body-drift 3.2s ease-in-out infinite alternate;
+}
+.primary-btn.liquid-progress::after,.review-btn.liquid-progress::after{
+ content:"";position:absolute;z-index:1;left:-5%;
+ width:110%;height:10px;
+ bottom:calc(var(--fill,0%) - 5px);
+ background:linear-gradient(180deg,#d7fff6 0%,#76ffe1 28%,#20e4c0 72%,#12b8d6 100%);
+ clip-path:polygon(
+  0 25%,5% 0%,10% 25%,15% 70%,20% 90%,25% 70%,30% 25%,
+  35% 0%,40% 25%,45% 70%,50% 90%,55% 70%,60% 25%,
+  65% 0%,70% 25%,75% 70%,80% 90%,85% 70%,90% 25%,
+  95% 0%,100% 25%,100% 100%,0 100%
+ );
+ filter:drop-shadow(0 0 4px #79ffe8);
+ transition:bottom .22s linear;
+ animation:liquid-surface-drift 3.2s ease-in-out infinite alternate;
+ pointer-events:none;
+}
+.primary-btn.liquid-progress>* ,.review-btn.liquid-progress>*{position:relative;z-index:2}
+@keyframes liquid-body-drift{
+ from{transform:translateX(-1.4%)}
+ to{transform:translateX(1.4%)}
+}
+@keyframes liquid-surface-drift{
+ from{transform:translateX(-1.4%)}
+ to{transform:translateX(1.4%)}
+}
+.primary-btn.liquid-progress:hover,.review-btn.liquid-progress:hover{filter:brightness(1.05)}
+@media(prefers-reduced-motion:reduce){
+ .primary-btn.liquid-progress::before,.review-btn.liquid-progress::before,
+ .primary-btn.liquid-progress::after,.review-btn.liquid-progress::after{animation:none}
+}
