@@ -6,6 +6,15 @@ const samplePGN = '[Event "Casual Game"]\n[Site "ChessScope"]\n[White "White"]\n
 let history = [], cursor = 0, flipped = false, worker = null, engineReady = false, searching = false, gameHeaders = {}, activeReview = null, ignoreNextBestMove = false, moveQuality = [], reviewEvals = null, reviewBestMoves = null, liveBestMove = '', autoAnalysisPending = false;
 
 function setMessage(message,error=false){$("import-message").textContent=message;$("import-message").classList.toggle("error",error)}
+function setLiquidProgress(buttonId,percent,active=true){
+ const button=$(buttonId);if(!button)return;
+ button.style.setProperty("--fill",Math.max(0,Math.min(100,percent))+"%");
+ button.classList.toggle("liquid-progress",active);
+}
+function setGameReviewLiquid(percent,active=true){
+ setLiquidProgress("load-pgn",percent,active);
+ setLiquidProgress("review-btn",percent,active);
+}
 function positionAt(index){const g=new Chess();for(let i=0;i<index;i++)g.move(history[i]);return g}
 function fenAt(index){return positionAt(index).fen()}
 function renderBoard(){
@@ -128,7 +137,13 @@ function ensureEngine(){
   if(line==="readyok"){engineReady=true;window.clearTimeout(startupTimeout);$("engine-status").textContent="Stockfish 19 ready";$("engine-live").textContent="ONLINE";return}
   if(line.startsWith("info ")){
    const d=line.match(/\bdepth (\d+)/),score=line.match(/score (cp|mate) (-?\d+)/),pv=line.match(/\bpv (.+)$/),nodes=line.match(/\bnodes (\d+)/);
-   if(d){$("depth-label").textContent="Depth "+d[1];$("engine-progress-bar").style.width=Math.min(100,Number(d[1])/30*100)+"%"}
+   if(d){
+    $("depth-label").textContent="Depth "+d[1];$("engine-progress-bar").style.width=Math.min(100,Number(d[1])/30*100)+"%";
+    if(activeReview&&!activeReview.cancelled){
+     const overall=((activeReview.index+Math.min(1,Number(d[1])/activeReview.depth))/(history.length+1))*100;
+     setGameReviewLiquid(overall,true);
+    }
+   }
    if(score){
     if(activeReview && !activeReview.cancelled){
      const raw=Number(score[2]), turn=fenAt(activeReview.index).split(" ")[1];
@@ -311,7 +326,11 @@ async function finishGameReview(review){
  $("black-estimated-rating").textContent="~"+estimateRating(blackAcc);
  renderBoard();
  $("review-status").textContent="Review complete · "+evals.length+" positions analysed at depth "+review.depth+" with MultiPV 2 · "+(bookDatabaseAvailable?(bookMoves.size+" opening-book moves found (Lichess database)."):"Opening-book lookup unavailable; check your internet connection.");
- $("review-btn").disabled=false;$("review-btn").textContent="Review game again";drawDominationChart(evals);updateReviewPositionUI();
+ $("review-btn").disabled=false;$("review-btn").textContent="Review game again";
+ $("load-pgn").disabled=false;$("load-pgn").innerHTML='Load &amp; Analyse <span>→</span>';
+ setGameReviewLiquid(100,true);
+ window.setTimeout(()=>setGameReviewLiquid(0,false),900);
+ drawDominationChart(evals);updateReviewPositionUI();
 }
 function drawDominationChart(evals){
  const host=$("game-chart"),w=760,h=250,left=42,right=16,top=14,bottom=32,pw=w-left-right,ph=h-top-bottom,mid=top+ph/2,scale=ph/2/800;
