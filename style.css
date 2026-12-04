@@ -200,3 +200,9 @@ footer{border-color:#19376a;color:#7f9fce}.footer-logo{color:#b9d7ff}.footer-lin
  .primary-btn.liquid-progress::before,.review-btn.liquid-progress::before,
  .primary-btn.liquid-progress::after,.review-btn.liquid-progress::after{animation:none}
 }
+
+
+/* Hide the legacy full-game loading bar and its status text.
+   Progress is shown only inside the Review full game liquid button. */
+.review-progress,
+#review-status{display:none!important}
