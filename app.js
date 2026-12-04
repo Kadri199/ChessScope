@@ -5,7 +5,7 @@ const glyph = {wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq
 const samplePGN = '[Event "Casual Game"]\n[Site "ChessScope"]\n[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 *';
 let history = [], cursor = 0, flipped = false, worker = null, engineReady = false, searching = false, gameHeaders = {}, activeReview = null, ignoreNextBestMove = false, moveQuality = [], reviewEvals = null, reviewBestMoves = null, liveBestMove = '', autoAnalysisPending = false;
 
-function setMessage(message,error=false){$("import-message").textContent=message;$("import-message").classList.toggle("error",error)}
+function setMessage(message,error=false){const el=$("import-message");if(!el){console.error("ChessScope: #import-message is missing.",message);return}el.textContent=message;el.classList.toggle("error",error)}
 function setLiquidProgress(buttonId,percent,active=true){
  const button=$(buttonId);if(!button)return;
  button.style.setProperty("--fill",Math.max(0,Math.min(100,percent))+"%");
