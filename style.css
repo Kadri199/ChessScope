@@ -187,13 +187,20 @@ footer{border-color:#19376a;color:#7f9fce}.footer-logo{color:#b9d7ff}.footer-lin
  pointer-events:none;
 }
 .primary-btn.liquid-progress>* ,.review-btn.liquid-progress>*{position:relative;z-index:2}
+/* Continuous horizontal wave travel: both water and its highlight share the same path */
 @keyframes liquid-body-drift{
- from{transform:translateX(-1.4%)}
- to{transform:translateX(1.4%)}
+ from{transform:translateX(-5%)}
+ to{transform:translateX(0%)}
 }
 @keyframes liquid-surface-drift{
- from{transform:translateX(-1.4%)}
- to{transform:translateX(1.4%)}
+ from{transform:translateX(-5%)}
+ to{transform:translateX(0%)}
+}
+.primary-btn.liquid-progress::before,.review-btn.liquid-progress::before{
+ animation:liquid-body-drift 2.8s linear infinite!important;
+}
+.primary-btn.liquid-progress::after,.review-btn.liquid-progress::after{
+ animation:liquid-surface-drift 2.8s linear infinite!important;
 }
 .primary-btn.liquid-progress:hover,.review-btn.liquid-progress:hover{filter:brightness(1.05)}
 @media(prefers-reduced-motion:reduce){
