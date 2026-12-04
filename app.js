@@ -209,6 +209,8 @@ function startGameReview(){
  const reviewDepth=history.length>100?9:10;
  const review={positions:[],bestMoves:[],positionAlternatives:[],pvScores:{},index:0,latest:null,cancelled:false,depth:reviewDepth};
  activeReview=review;searching=true;
+ setGameReviewLiquid(0,true);
+ $("load-pgn").disabled=true;$("load-pgn").textContent="Analysing game…";
  $("review-btn").disabled=true;$("review-btn").textContent="Reviewing game…";
  $("review-status").textContent="Preparing full-game review…";$("review-progress").style.width="0%";
  $("white-accuracy").textContent="—";$("black-accuracy").textContent="—";
