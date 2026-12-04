@@ -111,6 +111,8 @@ function engineFailure(message){
  }
  $("analyse-btn").disabled=false;
  $("analyse-btn").textContent="Analyse position";
+ $("load-pgn").disabled=false;$("load-pgn").textContent="Load & Analyse";
+ setGameReviewLiquid(0,false);
  setMessage(message,true);
 }
 function ensureEngine(){
@@ -231,6 +233,7 @@ function completeReviewPosition(review){
  if(activeReview!==review||review.cancelled)return;
  review.positions.push(review.latest??0);review.positionAlternatives.push({best:review.pvScores[1]?.score??review.latest??0,second:review.pvScores[2]?.score??review.pvScores[1]?.score??review.latest??0});review.index++;
  $("review-progress").style.width=(review.index/(history.length+1)*100)+"%";
+ setGameReviewLiquid(review.index/(history.length+1)*100,true);
  runReviewPosition(review);
 }
 async function findBookMoves(){
